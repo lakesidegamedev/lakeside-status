@@ -1,0 +1,16 @@
+{
+  "name": "lakeside-status",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "account_id": "04d952753174d09c584f93667f75f81f",
+  "workers_dev": true,
+  "routes": [{ "pattern": "status.lakesidegames.net", "custom_domain": true }],
+  "triggers": { "crons": ["* * * * *"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{
+    "binding": "DB", "database_name": "lakeside-status",
+    "database_id": "44fb0937-3ba5-4f80-a60c-76150cf92cb6",
+    "migrations_dir": "migrations"
+  }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS samples (
+  service TEXT NOT NULL, ts INTEGER NOT NULL, up INTEGER NOT NULL,
+  state TEXT NOT NULL, ms INTEGER NOT NULL, status INTEGER,
+  reason TEXT, attempts TEXT NOT NULL,
+  PRIMARY KEY(service, ts)
+);
+CREATE INDEX IF NOT EXISTS samples_time ON samples(ts);
+CREATE TABLE IF NOT EXISTS days (
+  service TEXT NOT NULL, date TEXT NOT NULL,
+  up INTEGER NOT NULL, total INTEGER NOT NULL,
+  PRIMARY KEY(service, date)
+);
+CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
