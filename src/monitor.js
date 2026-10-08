@@ -1,4 +1,4 @@
-import { validate } from './turns.js';
+import { validate, publicExtras } from './turns.js';
 
 export const SERVICES = [
   { key: 'ahd', name: 'A House Divided', note: 'Game application', accent: '#8b76f6', group: 'Games', url: 'https://www.ahousedividedgame.com/api/health', jsonHealth: true },
@@ -62,7 +62,8 @@ export async function turnSnapshot(previous, fetcher = fetch) {
       sinceTurn: Number.isInteger(data.sinceTurn) ? data.sinceTurn : null,
       slots: data.slots.map(s => ({ at: s.at, state: s.state, attempts: s.attempts.map(a => ({
         turn: a.turn, startedAt: a.startedAt, durationMs: a.durationMs, outcome: a.outcome
-      })) }))
+      })) })),
+      ...publicExtras(data)
     } };
   } catch (error) {
     console.warn('Turn feed refresh failed', error?.name, error?.message);
@@ -105,7 +106,8 @@ export function view(snapshot, days, now = Date.now()) {
     });
     const totals = history.reduce((a, d) => ({ up: a.up + d.up, total: a.total + d.total }), { up: 0, total: 0 });
     return { ...s, state: stale ? 'unknown' : check?.state ?? 'unknown', history,
-      uptime: totals.total ? totals.up / totals.total * 100 : null };
+      uptime: totals.total ? totals.up / totals.total * 100 : null,
+      checks: totals.total, measuredDays: history.filter(d => d.total).length };
   }) }));
   const states = groups.flatMap(g => g.services.map(s => s.state));
   return { checkedAt: snapshot?.checkedAt ?? new Date(now).toISOString(), groups,
