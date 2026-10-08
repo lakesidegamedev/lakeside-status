@@ -14,14 +14,14 @@ function stateMark(state) {
 }
 function stateWord(state) {
   if (state === 'unknown') return 'Awaiting checks';
-  return state === 'up' ? 'Operational' : state === 'degraded' ? 'Degraded' : 'Not responding';
+  return state === 'up' ? 'Operational' : state === 'degraded' ? 'Recovered on retry' : 'Not responding';
 }
 
 function headline(overall) {
   if (overall === 'unknown') return { big: 'Monitoring delayed', sub: 'Fresh service checks are unavailable. The last recorded history is shown below.' };
   if (overall === 'up') return { big: 'All systems operational', sub: 'Everything is running normally.' };
-  if (overall === 'degraded') return { big: 'Partial disruption', sub: 'Some services are slow or answering oddly. We are on it.' };
-  return { big: 'Service disruption', sub: 'One or more services are not responding. We are working on it.' };
+  if (overall === 'degraded') return { big: 'Services responding after retry', sub: 'Some checks needed a retry. All services responded to their latest check.' };
+  return { big: 'Service disruption', sub: 'One or more services did not respond successfully to two checks.' };
 }
 
 function render(data, nowIso, turns) {
