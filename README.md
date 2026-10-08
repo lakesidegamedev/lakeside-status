@@ -6,6 +6,8 @@ A failed request gets one confirmation attempt. Recovery on retry is shown as de
 
 The production-only turn feed is fetched from its public endpoint. Failed or malformed refreshes keep the last snapshot and label the tracker delayed. The turn card follows the AHD availability row.
 
+The turn card (anchor `#ahd-turns`) shows turn health for the last 24 hours and 7 days, the next scheduled turn, the hourly slot strip, and a periodic work timeline: for each catalog row from the feed, the last three runs, a now marker, and the next three expected runs. Rows are rendered generically, so new periodic work only needs a feed entry. Optional feed sections are rebuilt field by field; a malformed section is dropped without losing the slot history. `public/status/assets/local-time.js` (the only script the page allows) rewrites server-rendered UTC times in the viewer's time zone; without it the page shows UTC.
+
 ## Maintenance
 
 Node 22 or later and Wrangler 4 are required. Run `node --test test/monitor.test.js`. With authorized Cloudflare credentials in the environment, apply schema changes with `wrangler d1 migrations apply lakeside-status --remote`, then run `wrangler deploy`.
