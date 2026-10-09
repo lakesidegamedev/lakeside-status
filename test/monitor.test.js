@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { probe, turnSnapshot, view, SERVICES } from '../src/monitor.js';
 import { render } from '../src/render.js';
 import { renderTurnStatus, timelineModel } from '../src/turns.js';
-import { xFor, labelStep, placeLabels, fitText, subhourTimes, countdown, HOUR } from '../public/status/assets/turn-timeline.js';
+import { xFor, labelStep, placeLabels, fitText, subhourTimes, countdown, zoomWindow, checkpoints, HOUR } from '../public/status/assets/turn-timeline.js';
 import worker from '../src/worker.js';
 
 test('retry recovers a transient failure without recording downtime', async () => {
@@ -142,8 +142,9 @@ test('turn card is one summary line, one live timeline and collapsed details', a
   assert.match(html, /Last turn <b>T44<\/b> <em class="text-clean">clean<\/em>, 1m 58s/);
   assert.match(html, /Next turn <b>T45<\/b> <span class="tl-count" data-countdown="2026-10-08T14:00:00\+00:00">in 8 min<\/span>/);
   assert.match(html, /24 h: 95\.8% on time, 95\.8% clean, median 2m 03s/);
-  assert.equal((html.match(/<canvas /g) || []).length, 1);
-  assert.match(html, /<details class="turn-details"><summary>Details<\/summary><table class="th-table">/);
+  assert.equal((html.match(/class="checkpoint-explorer"/g) || []).length, 1);
+  assert.match(html, /Pinch to zoom/);
+  assert.match(html, /<details class="turn-details"><summary>Health history and work schedules<\/summary><table class="th-table">/);
   const details = html.slice(html.indexOf('<details'));
   assert.match(details, /<td>23 <small>\(95\.8%\)<\/small><\/td><td>26 <small>\(60\.4%\)<\/small><\/td>/);
   assert.match(details, /Periodic work/);
@@ -151,7 +152,7 @@ test('turn card is one summary line, one live timeline and collapsed details', a
   assert.match(details, /Between turns/);
   assert.match(details, /At :15, :30 and :45 past each hour/);
   assert.match(details, /not tracked on this page yet/);
-  assert.ok(html.indexOf('<canvas') < html.indexOf('<details'));
+  assert.ok(html.indexOf('checkpoint-explorer') < html.indexOf('<details'));
   for (const old of ['turn-track', 'pw-track', 'th-tiles', 'Hourly schedule', 'data-scroll-now']) assert.ok(!html.includes(old), old);
   assert.match(html, /Recent: T44 clean/);
   assert.match(html, /Coming up: T45 at <time datetime="2026-10-08T14:00:00.000Z" data-local="short">/);
@@ -161,11 +162,11 @@ test('timeline model spans the window from feed data, groups heavy work and list
   const { data } = await turnSnapshot(null, async () => Response.json({ ...feed(), subhour }));
   const now = Date.parse('2026-10-08T13:52:00Z');
   const model = timelineModel(data, now);
-  assert.deepEqual(model.turns[0], { at: Date.parse('2026-10-08T13:00:00Z'), turn: 44, state: 'clean' });
+  assert.deepEqual(model.turns[0], { at: Date.parse('2026-10-08T13:00:00Z'), turn: 44, state: 'clean', attempts: [{turn:44,outcome:'clean',seconds:118.4}] });
   assert.deepEqual(model.turns[1], { at: Date.parse('2026-10-08T14:00:00Z'), turn: 45, state: 'upcoming' });
   assert.ok(model.turns.at(-1).at >= now + 6 * 3_600_000);
   assert.ok(model.turns.every((t, i) => i === 0 || t.at > model.turns[i - 1].at));
-  assert.deepEqual(model.marks.map((m) => [m.turn, m.labels]), [[48, ['Government bond auctions']]]);
+  assert.deepEqual(model.marks.map((m) => [m.turn, m.labels]), [[36, ['Government bond auctions', 'Quarterly savings interest']], [48, ['Government bond auctions']]]);
   assert.deepEqual(model.subhour, [{ minute: 15, labels: ['Market update'] }, { minute: 30, labels: ['Market update', 'Half-hour update'] }, { minute: 45, labels: ['Market update'] }]);
   const embedded = renderTurnStatus({ data }, now).match(/data-turn-timeline="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   assert.deepEqual(JSON.parse(embedded), model);
@@ -242,4 +243,19 @@ test('the page allows only its own script, which rewrites times locally', async 
   const page = await (await worker.fetch(new Request('https://status.lakesidegames.net/'), env)).text();
   assert.match(page, /<script type="module" src="\/status\/assets\/turn-timeline.js"><\/script>/);
   assert.ok(!/<script>/.test(await (await worker.fetch(new Request('https://status.lakesidegames.net/'), env)).text()));
+});
+
+
+test('pinch zoom preserves the time under the fingers and clamps to one through 24 hours', () => {
+  assert.deepEqual(zoomWindow(0,6*HOUR,2*HOUR,.5),{from:HOUR,span:3*HOUR});
+  assert.equal(zoomWindow(0,HOUR,0,.1).span,HOUR);
+  assert.equal(zoomWindow(0,24*HOUR,0,10).span,24*HOUR);
+});
+test('between-turn checkpoints never infer a successful outcome and respect pause', () => {
+  const model={turns:[{at:HOUR,turn:1,state:'clean'}],subhour:[{minute:30,labels:['Markets','Half-hour']}],paused:false};
+  const points=checkpoints(model,0,2*HOUR,HOUR);
+  assert.equal(points.filter(p=>p.kind==='update').length,2);
+  assert.ok(points.filter(p=>p.kind==='update').every(p=>p.state==='unobserved'));
+  model.paused=true;
+  assert.equal(checkpoints(model,0,2*HOUR,HOUR).filter(p=>p.kind==='update').length,1);
 });

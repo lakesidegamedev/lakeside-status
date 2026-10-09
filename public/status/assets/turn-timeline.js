@@ -1,9 +1,3 @@
-// Live turn timeline for the AHD turn card. The server embeds a compact,
-// public-only model in canvas[data-turn-timeline]; this script draws it from
-// three hours ago to six hours ahead. The now marker stays fixed at one third
-// of the width and the track slides with the clock. Without this script the
-// card shows a text summary instead.
-
 export const HOUR = 3_600_000;
 export const BACK_MS = 3 * HOUR;
 export const AHEAD_MS = 6 * HOUR;
@@ -69,148 +63,154 @@ export function countdown(ms) {
   return `in ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-const COLORS = {
-  clean: '#35c98b', degraded: '#e8b45c', aborted: '#e0655a', missed: '#7d8794', running: '#4cc3fc',
-  line: 'rgba(226,236,246,0.14)', past: 'rgba(53,201,139,0.4)', text: '#eaf0f6', muted: 'rgba(226,236,246,0.55)',
-  teal: '#2dd4bf', hole: '#0b1219', now: '#eaf0f6', nowText: '#070b11'
-};
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-function hourLabel(at) {
-  const d = new Date(at);
-  return d.toLocaleTimeString([], d.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
+// All checkpoints remain DOM buttons, including at the widest zoom.
+export function zoomWindow(from, span, anchor, factor) {
+  const next = Math.max(HOUR, Math.min(24 * HOUR, span * factor));
+  return { from: anchor - (anchor - from) * next / span, span: next };
 }
-
-function draw(ctx, model, now, width, height, reduce) {
-  const mid = 50;
-  const x0 = 12;
-  const x1 = width - 12;
-  const from = now - BACK_MS;
-  const to = now + AHEAD_MS;
-  const X = (t) => xFor(t, now, x0, x1);
-  const nowX = X(now);
-  const pxPerHour = (x1 - x0) / 9;
-  const measure = (text) => ctx.measureText(text).width;
-  ctx.clearRect(0, 0, width, height);
-
-  ctx.fillStyle = COLORS.line;
-  ctx.fillRect(x0, mid - 1, x1 - x0, 2);
-  ctx.fillStyle = COLORS.past;
-  ctx.fillRect(x0, mid - 1, nowX - x0, 2);
-
-  for (const tick of subhourTimes(model.subhour, from, to)) {
-    if (model.paused && tick.at > now) continue;
-    const x = X(tick.at);
-    ctx.beginPath();
-    ctx.arc(x, mid, tick.weight > 1 ? 3.6 : 2.6, 0, Math.PI * 2);
-    if (tick.at <= now) { ctx.fillStyle = COLORS.teal; ctx.fill(); }
-    else { ctx.lineWidth = 1.5; ctx.strokeStyle = COLORS.teal; ctx.globalAlpha = 0.7; ctx.stroke(); ctx.globalAlpha = 1; }
-  }
-
-  const visible = model.turns.filter((t) => t.at >= from - HOUR && t.at <= to + HOUR);
-  ctx.font = `600 12px ${FONT}`;
-  const turnWidth = Math.max(0, ...visible.map((t) => (t.turn == null ? 0 : measure(`T${t.turn}`))));
-  ctx.font = `11px ${FONT}`;
-  const timeWidth = Math.max(measure('12 PM'), ...visible.map((t) => measure(hourLabel(t.at))));
-  const step = labelStep(pxPerHour * (model.intervalMinutes / 60), Math.max(turnWidth, timeWidth) + 10);
-  const intervalMs = model.intervalMinutes * 60_000;
-  const radius = Math.max(4, Math.min(7, pxPerHour * (model.intervalMinutes / 60) / 5));
-
-  for (const t of visible) {
-    const x = X(t.at);
-    if (x < x0 - 10 || x > x1 + 10) continue;
-    ctx.beginPath();
-    if (t.state === 'upcoming') {
-      ctx.arc(x, mid, radius - 1, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.hole; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = COLORS.muted; ctx.stroke();
-    } else if (t.state === 'missed') {
-      ctx.arc(x, mid, radius - 2, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.hole; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = COLORS.missed; ctx.stroke();
+export function checkpoints(model, from, to, now) {
+  const turns = model.turns.filter(t => t.at >= from && t.at <= to).map(t => ({ ...t, kind: 'turn' }));
+  const updates = subhourTimes(model.subhour, from, to)
+    .filter(t => !(model.paused && t.at > now) && !model.turns.some(r => r.at === t.at))
+    .map(t => ({ ...t, kind: 'update', state: 'unobserved', labels: model.subhour.find(s => s.minute === t.minute).labels }));
+  return [...turns, ...updates].sort((a,b) => a.at - b.at);
+}
+const time = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const states = { clean: 'Clean', degraded: 'Degraded', aborted: 'Aborted', missed: 'No turn recorded', running: 'Running', upcoming: 'Scheduled' };
+function element(tag, cls, text) {
+  const el = document.createElement(tag); el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function start(root) {
+  const model = JSON.parse(root.dataset.turnTimeline);
+  const viewport = root.querySelector('.timeline-viewport');
+  const track = root.querySelector('.timeline-track');
+  const detail = root.querySelector('.checkpoint-detail');
+  const output = root.querySelector('[data-zoom-label]');
+  root.closest('.tl-wrap').classList.add('is-live');
+  const defaultSpan = viewport.clientWidth < 500 ? 2 * HOUR : 6 * HOUR;
+  let span = defaultSpan, from = Date.now() - defaultSpan / 3;
+  let selected = model.turns.find(t => t.state === 'upcoming') || model.turns.at(-1);
+  let points = [], moved = false, gesture;
+  const pointers = new Map();
+  function show(point) {
+    selected = point;
+    detail.replaceChildren();
+    const title = point.kind === 'update' ? point.labels.join(' + ') : point.turn == null ? 'Turn checkpoint' : `Turn ${point.turn}`;
+    detail.append(element('h5', '', title), element('p', 'checkpoint-meta', `${new Date(point.at).toLocaleDateString([], {month:'short',day:'numeric'})}, ${time(point.at)} · ${point.kind === 'update' ? point.at > Date.now() ? 'Scheduled update' : 'Outcome not tracked' : states[point.state]}`));
+    if (point.kind === 'update') {
+      for (const row of model.updates || []) if (point.labels.includes(row.label)) detail.append(element('p', '', row.detail));
+      detail.append(element('p', 'checkpoint-note', 'Clock schedule only. Execution results for these updates are not recorded by this tracker.'));
     } else {
-      ctx.arc(x, mid, radius, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS[t.state] || COLORS.clean;
-      if (t.state === 'running' && !reduce) ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 250);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-    if (Math.round(t.at / intervalMs) % step !== 0) continue;
-    // Labels that would be cut by the canvas edge are skipped, not clipped.
-    const fits = (text) => x - measure(text) / 2 >= 0 && x + measure(text) / 2 <= width;
-    ctx.textAlign = 'center';
-    if (t.turn != null) {
-      ctx.font = `600 12px ${FONT}`;
-      ctx.fillStyle = t.state === 'upcoming' ? COLORS.muted : COLORS.text;
-      if (fits(`T${t.turn}`)) ctx.fillText(`T${t.turn}`, x, mid - 15);
-    }
-    ctx.font = `11px ${FONT}`;
-    ctx.fillStyle = COLORS.muted;
-    if (fits(hourLabel(t.at))) ctx.fillText(hourLabel(t.at), x, mid + 25);
-  }
-
-  ctx.font = `11px ${FONT}`;
-  const marks = model.marks.filter((m) => m.at >= from - HOUR && m.at <= to + HOUR).map((m) => ({
-    x: X(m.at), past: m.at <= now, text: m.labels.length > 1 ? `${m.labels[0]} +${m.labels.length - 1}` : m.labels[0]
-  }));
-  for (const m of marks) {
-    if (m.x < x0 - 4 || m.x > x1 + 4) continue;
-    ctx.fillStyle = m.past ? COLORS.text : COLORS.muted;
-    ctx.fillRect(m.x - 1, mid + 31, 2, 6);
-  }
-  ctx.textAlign = 'left';
-  for (const label of placeLabels(marks.filter((m) => m.x >= x0 && m.x <= x1), 0, width, measure)) {
-    ctx.fillStyle = label.past ? COLORS.text : COLORS.muted;
-    ctx.fillText(label.text, label.start, mid + 49);
-  }
-
-  ctx.fillStyle = COLORS.now;
-  ctx.fillRect(nowX - 1, mid - 30, 2, 60);
-  ctx.font = `600 11px ${FONT}`;
-  const text = `Now ${new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-  const pill = measure(text) + 12;
-  const left = Math.min(Math.max(nowX - pill / 2, 0), width - pill);
-  ctx.fillRect(left, height - 20, pill, 17);
-  ctx.fillStyle = COLORS.nowText;
-  ctx.textAlign = 'center';
-  ctx.fillText(text, left + pill / 2, height - 7.5);
-}
-
-function start(canvas) {
-  let model;
-  try { model = JSON.parse(canvas.dataset.turnTimeline); } catch (_) { return; }
-  const ctx = canvas.getContext && canvas.getContext('2d');
-  if (!ctx || !Array.isArray(model?.turns)) return;
-  canvas.closest('.tl-wrap')?.classList.add('is-live');
-  const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  const counters = [...document.querySelectorAll('[data-countdown]')];
-  let size = '';
-  let lastCount = 0;
-  const frame = () => {
-    const now = Date.now();
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const key = `${rect.width}x${rect.height}@${dpr}`;
-    if (key !== size) {
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      size = key;
-    }
-    if (rect.width > 0) draw(ctx, model, now, rect.width, rect.height, reduce.matches);
-    if (now - lastCount >= 250) {
-      for (const el of counters) {
-        const at = Date.parse(el.dataset.countdown);
-        if (Number.isFinite(at)) el.textContent = countdown(at - now);
+      for (const a of point.attempts || []) detail.append(element('p', '', `Turn ${a.turn}: ${states[a.outcome]}, ${Math.round(a.seconds)} seconds`));
+      const list = element('ul', 'checkpoint-work');
+      const work = (model.activities || []).filter(a => a.everyTurns === 1 || a.turns.includes(point.turn));
+      for (const a of work) {
+        const li = element('li',''); li.append(element('strong','',a.label),element('span','',a.detail)); list.append(li);
       }
-      lastCount = now;
+      if (work.length) detail.append(element('p','checkpoint-note','Work scheduled at this checkpoint. Turn outcome describes the whole turn.'),list);
+      else detail.append(element('p','checkpoint-note','Full turn. Work details are unavailable in this snapshot.'));
     }
-    if (reduce.matches) setTimeout(frame, 1000 - (now % 1000));
-    else requestAnimationFrame(frame);
-  };
-  frame();
+    const nav = element('div','checkpoint-nav');
+    for (const [delta,label] of [[-1,'Previous checkpoint'],[1,'Next checkpoint']]) {
+      const button = element('button','',label);button.type='button';
+      const all=checkpoints(model,Date.now()-24*HOUR,Date.now()+24*HOUR,Date.now());
+      const index=all.findIndex(p=>p.at===point.at && p.kind===(point.kind||'turn'));
+      const target=all[index+delta];button.disabled=!target;
+      button.onclick=()=>{if(target){if(target.at<from || target.at>from+span){from=target.at-span/2;draw();}show(target);}};
+      nav.append(button);
+    }
+    detail.append(nav);
+    for (const button of track.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.key === `${point.kind || 'turn'}:${point.at}`));
+  }
+  function draw() {
+    from = Math.max(Date.now()-24*HOUR, Math.min(Date.now()+24*HOUR-span,from));
+    const focused = document.activeElement?.dataset?.key;
+    track.replaceChildren();
+    const width = viewport.clientWidth;
+    viewport.classList.toggle('compact-updates',width/(span/HOUR)/4<36);
+    viewport.classList.toggle('compact-turns',width/(span/HOUR)*(model.intervalMinutes/60)<50);
+    const x = at => (at - from) / span * width;
+    for (const [cls,label] of [['turn-row','Full turns'],['update-row','Between turns']]) track.append(element('span',`lane-label ${cls}`,label));
+    const step = span > 12*HOUR ? 4*HOUR : span > 6*HOUR ? 2*HOUR : span < 2*HOUR ? HOUR/2 : HOUR;
+    for (let at = Math.ceil(from / step)*step; at <= from+span; at += step) {
+      const tick = element('span','axis-time',time(at)); tick.style.left = `${x(at)}px`; track.append(tick);
+    }
+    const now = Date.now();
+    if (now >= from && now <= from+span) { const marker = element('span','now-marker','Now');marker.style.left = `${x(now)}px`;track.append(marker); }
+    points = checkpoints(model, from, from+span, now);
+    for (const point of points) {
+      const turn = point.kind === 'turn';
+      const button = element('button', `checkpoint ${turn ? 'turn-point '+point.state : 'update-point'}`);
+      button.type = 'button';button.dataset.key = `${point.kind}:${point.at}`;
+      button.style.left = `${x(point.at)}px`;
+      const label = turn ? point.turn == null ? 'Turn' : `T${point.turn}` : point.weight > 1 ? ':30' : `:${point.minute}`;
+      button.append(element('span','point-symbol',label));
+      if (turn && span/ HOUR < width/65) button.append(element('span','point-state',states[point.state]));
+      button.setAttribute('aria-label', `${time(point.at)}, ${turn ? label+', '+states[point.state] : point.labels.join(', ')+', outcome not tracked'}`);
+      button.setAttribute('aria-pressed',String(selected?.at===point.at && (selected.kind||'turn')===point.kind));
+      button.addEventListener('click',event=> { if (!moved || event.detail === 0) show(point); });
+      track.append(button);
+    }
+    output.textContent = `${Math.round(span/HOUR*10)/10} ${span===HOUR ? 'hour' : 'hours'}`;
+    root.querySelector('[data-zoom="in"]').disabled = span<=HOUR;
+    root.querySelector('[data-zoom="out"]').disabled = span>=24*HOUR;
+    if (focused) [...track.querySelectorAll('button')].find(b=>b.dataset.key===focused)?.focus({preventScroll:true});
+  }
+  function zoom(factor, ratio = .5) {
+    ({from,span} = zoomWindow(from,span,from+span*ratio,factor));draw();
+  }
+  root.querySelector('[data-zoom="in"]').onclick = () => zoom(.5);
+  root.querySelector('[data-zoom="out"]').onclick = () => zoom(2);
+  root.querySelector('[data-zoom="reset"]').onclick = () => {span=defaultSpan;from=Date.now()-defaultSpan/3;draw();};
+  // pan-y preserves ordinary page scrolling. Two pointers take over horizontal
+  // timeline gestures; browser page zoom remains available outside the timeline.
+  viewport.addEventListener('pointerdown',event=> {
+    pointers.set(event.pointerId,event.clientX);moved=false;
+    if(pointers.size===2) {
+      const xs=[...pointers.values()];gesture={distance:Math.abs(xs[1]-xs[0]),mid:(xs[0]+xs[1])/2,from,span};
+      for(const id of pointers.keys()) viewport.setPointerCapture(id);
+    } else gesture={x:event.clientX,from,span};
+  });
+  viewport.addEventListener('pointermove',event=> {
+    if(!pointers.has(event.pointerId))return;
+    pointers.set(event.pointerId,event.clientX);
+    if(pointers.size===2 && gesture.distance>0) {
+      const xs=[...pointers.values()],distance=Math.abs(xs[1]-xs[0]);
+      const ratio=(gesture.mid-viewport.getBoundingClientRect().left)/viewport.clientWidth;
+      const z=zoomWindow(gesture.from,gesture.span,gesture.from+gesture.span*ratio,gesture.distance/Math.max(1,distance));
+      span=z.span;from=z.from-( (xs[0]+xs[1])/2-gesture.mid)/viewport.clientWidth*span;moved=true;draw();
+    } else if(pointers.size===1 && gesture.x!=null && Math.abs(event.clientX-gesture.x)>5) {
+      from=gesture.from-(event.clientX-gesture.x)/viewport.clientWidth*span;moved=true;draw();
+    }
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture']) viewport.addEventListener(name,event=> {pointers.delete(event.pointerId);gesture={};});
+  viewport.addEventListener('wheel',event=> {if(event.ctrlKey || event.metaKey){event.preventDefault();zoom(Math.exp(event.deltaY*.005),(event.clientX-viewport.getBoundingClientRect().left)/viewport.clientWidth);}}, {passive:false});
+  new ResizeObserver(draw).observe(viewport);
+  root.closest('.tl-wrap').classList.add('is-live');
+  draw();if(selected)show({...selected,kind:'turn'});
+  setInterval(()=> {
+    for(const el of document.querySelectorAll('[data-countdown]')) el.textContent=countdown(Date.parse(el.dataset.countdown)-Date.now());
+  },1000);
+  // Preserve the viewport and selection while polling the fresh page snapshot.
+  setInterval(async()=> {
+    try {
+      const response=await fetch('/api/status');if(!response.ok)return;
+      const snapshot=await response.json();
+      if(snapshot.checkedAt) {
+        // Reload only when idle, retaining zoom and selection in session storage.
+        sessionStorage.setItem('turn-view',JSON.stringify({from,span,key:`${selected?.kind||'turn'}:${selected?.at}`}));
+        if(!pointers.size && !document.hidden) location.reload();
+      }
+    } catch { /* Keep the recorded snapshot if the network is unavailable. */ }
+  },60_000);
+  try {const saved=JSON.parse(sessionStorage.getItem('turn-view'));if(saved && Number.isFinite(saved.from) && saved.span>=HOUR && saved.span<=24*HOUR){from=saved.from;span=saved.span;draw();const point=points.find(p=>`${p.kind}:${p.at}`===saved.key);if(point)show(point);}}catch{}
 }
-
 if (typeof document !== 'undefined') {
-  try { for (const canvas of document.querySelectorAll('canvas[data-turn-timeline]')) start(canvas); } catch (_) { /* Keep the text summary. */ }
+  let live = false;
+  for (const root of document.querySelectorAll('.checkpoint-explorer')) {
+    try { start(root); live = true; } catch { /* Keep the server summary available. */ }
+  }
+  if (!live) setTimeout(() => location.reload(),60_000);
 }

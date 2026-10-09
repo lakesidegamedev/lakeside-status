@@ -2,8 +2,8 @@ const FRESH_MS = 10 * 60_000;
 const LABELS = { clean: 'Clean', degraded: 'Degraded', aborted: 'Aborted', missed: 'No turn', running: 'In progress' };
 const OUTCOMES = ['clean', 'degraded', 'aborted'];
 const HOUR = 3_600_000;
-const BACK_MS = 3 * HOUR;
-const AHEAD_MS = 6 * HOUR;
+const BACK_MS = 24 * HOUR;
+const AHEAD_MS = 24 * HOUR;
 const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const int = (value, min = 0) => (Number.isInteger(value) && value >= min ? value : null);
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
@@ -137,7 +137,7 @@ function timelineModel(data, now) {
     const at = Date.parse(slot.at);
     if (at < from || at > to) continue;
     const turn = slot.attempts.at(-1)?.turn ?? (slot.state === 'running' ? schedule?.runningTurn ?? null : null);
-    turns.push({ at, turn, state: slot.state });
+    turns.push({ at, turn, state: slot.state, attempts: slot.attempts.map((a) => ({ turn: a.turn, outcome: a.outcome, seconds: a.durationMs / 1000 })) });
   }
   if (schedule && !paused && schedule.nextTurn != null && schedule.nextAt) {
     const first = Date.parse(schedule.nextAt);
@@ -167,6 +167,8 @@ function timelineModel(data, now) {
   }
   return {
     intervalMinutes: data.intervalMinutes, paused,
+    activities: (data.periodic || []).map(({label, detail, everyTurns, recent, upcoming}) => ({label, detail, everyTurns, turns: [...recent, ...upcoming].map((r) => r.turn)})),
+    updates: data.subhour?.ticks || [],
     turns: turns.sort((a, b) => a.at - b.at),
     marks: [...marks.values()].sort((a, b) => a.at - b.at),
     subhour: [...minutes].sort((a, b) => a[0] - b[0]).map(([minute, labels]) => ({ minute, labels }))
@@ -226,15 +228,6 @@ function renderFallback(model, now) {
   return lines.length ? `<p class="tl-fallback">${lines.join(' ')}</p>` : '';
 }
 
-function renderLegend(model) {
-  const items = [
-    ['clean', 'Clean'], ['degraded', 'Degraded'], ['aborted', 'Aborted'], ['running', 'Running'], ['upcoming', 'Scheduled']
-  ].map(([cls, label]) => `<span><i class="tl-dot tl-${cls}" aria-hidden="true"></i>${label}</span>`);
-  if (model.marks.length) items.push('<span><i class="tl-mark" aria-hidden="true"></i>Heavy work</span>');
-  if (model.subhour.length) items.push('<span><i class="tl-dot tl-tick" aria-hidden="true"></i>Updates between turns</span>');
-  return `<div class="tl-legend">${items.join('')}</div>`;
-}
-
 function renderDetails(data, now) {
   const health = data.health;
   let table = '';
@@ -273,7 +266,7 @@ function renderDetails(data, now) {
   }
   const outcomes = `<h4 class="th-sub">Turn outcomes</h4><p class="turn-desc">One entry per scheduled ${esc(data.intervalMinutes)} minute slot${data.sinceTurn == null ? '' : ' since T' + esc(data.sinceTurn)}, newest first, in UTC.</p>
     <ul class="tl-outcomes">${data.slots.slice().reverse().map((slot) => `<li>${esc(slotDescription(slot))}</li>`).join('')}</ul>`;
-  return `<details class="turn-details"><summary>Details</summary>${table}${periodic}${between}${outcomes}</details>`;
+  return `<details class="turn-details"><summary>Health history and work schedules</summary>${table}${periodic}${between}${outcomes}</details>`;
 }
 
 function renderTurnStatus(snapshot = {}, now = Date.now()) {
@@ -284,10 +277,14 @@ function renderTurnStatus(snapshot = {}, now = Date.now()) {
     const model = timelineModel(data, now);
     content = `${renderSummaryLine(data, now, delayed)}
       <div class="tl-wrap">
-        <canvas class="tl-canvas" data-turn-timeline="${esc(JSON.stringify(model))}" role="img" aria-label="Turn timeline from 3 hours ago to 6 hours ahead. Past turns are filled and colored by outcome, scheduled turns are hollow."></canvas>
+        <div class="checkpoint-explorer" data-turn-timeline="${esc(JSON.stringify(model))}">
+          <div class="explorer-toolbar"><div><h4>Checkpoint timeline</h4><p>Pinch to zoom. Drag to move. Tap a checkpoint.</p></div><div class="zoom-controls"><button type="button" data-zoom="out" aria-label="Zoom out">−</button><output data-zoom-label>6 hours</output><button type="button" data-zoom="in" aria-label="Zoom in">+</button><button type="button" data-zoom="reset">Now</button></div></div>
+          <div class="timeline-viewport" aria-label="Checkpoint timeline"><div class="timeline-track"></div></div>
+          <div class="checkpoint-detail" aria-live="polite"></div>
+        </div>
         ${renderFallback(model, now)}
       </div>
-      ${renderLegend(model)}
+
       ${renderDetails(data, now)}
       <p class="turn-stamp">${delayed ? 'Tracker delayed. Showing the last recorded snapshot. ' : ''}Updated ${stamp(data.generatedAt)}. <span data-tz-note>Times in UTC.</span></p>`;
   }

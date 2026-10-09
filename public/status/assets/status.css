@@ -1,0 +1,44 @@
+/* Flat status page with restrained colors and readable checkpoints. */
+:root { color-scheme: light; --bg:#f5f7fa; --bg-2:#fff; --surface:#fff; --border:#dce2e9; --text:#172b42; --text-2:#465970; --text-3:#617188; --track-nd:#e5e9ee; --water:#245fb3; --font-display:system-ui,sans-serif; }
+body::before,.scene,.svc-spine,.waterline::after { display:none; }
+.st-wrap { max-width:1080px; padding:0 28px; }
+.st-top { border-bottom:1px solid var(--border); }
+.banner { padding:36px 0 24px; }
+.banner h1 { font-size:clamp(1.8rem,4vw,2.5rem); font-weight:650; letter-spacing:-.6px; line-height:1.2; }
+.banner .eyebrow,.grp-label,.turn-eyebrow,.th-sub { text-transform:none;letter-spacing:0; }
+.waterline { background:var(--border);height:1px; }
+.grp-label { font-size:1rem;margin-bottom:12px; }
+.svc { display:block; padding:24px; background:#fff;border:1px solid var(--border);border-radius:8px;margin-bottom:12px; }
+.grp .svc:first-child { border-top:1px solid var(--border); }
+.svc-name { font-size:1.05rem; }
+.s-up,.text-clean { color:#18734f; }.s-degraded,.text-degraded {color:#946200;}.s-down,.text-aborted {color:#b83332;}.text-running {color:#245fb3;}
+.mk.up,.uptrack .d.ok {background:#278460;}.mk.deg {border-color:#a97514;}.uptrack .d.pt {background:#bd8624;}.mk.down,.uptrack .d.dn {background:#bd4747;}
+.uptrack { height:22px; margin-top:18px; }
+.up-pct small {font-size:.74rem;}.up-pct {line-height:1.5;}.up-pct b {font-size:.95rem;}
+.turn-system { margin:0 0 24px;padding:24px;background:#fff;border-radius:8px; }
+.turn-heading h3 {font-size:1.25rem;}.turn-eyebrow {font-size:.8rem;}
+.tl-summary {gap:12px 24px;line-height:1.7;margin:20px 0;}.tl-day {flex-basis:100%;font-size:.85rem;}
+.tl-badge {border:0;border-radius:4px;background:#eef4f0;padding:4px 10px;}.tl-badge.text-aborted {background:#fff0ef;}.tl-badge.text-degraded {background:#fff6e5;}
+.checkpoint-explorer {display:none;}.is-live .checkpoint-explorer {display:block;}
+.explorer-toolbar {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:20px;}
+.explorer-toolbar h4 {font-size:.95rem;font-weight:650;}.explorer-toolbar p {font-size:.78rem;color:var(--text-3);margin-top:4px;}
+.zoom-controls {display:flex;align-items:center;gap:6px;}.zoom-controls button {min-width:44px;min-height:44px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font:inherit;cursor:pointer;padding:0 10px;}.zoom-controls button:disabled {opacity:.4;cursor:default;}.zoom-controls output {min-width:72px;text-align:center;font-size:.8rem;}
+.timeline-viewport {overflow:hidden;touch-action:pan-y;position:relative;margin:16px 0;border:1px solid var(--border);border-radius:6px;background:#fafbfd;user-select:none;}
+.timeline-track {position:relative;height:230px;}
+.timeline-track::before,.timeline-track::after {content:'';position:absolute;left:0;right:0;height:1px;background:#dce2e9;top:82px;}.timeline-track::after {top:174px;}
+.lane-label {position:absolute;left:10px;background:#fafbfd;padding:2px 5px;font-size:.72rem;color:var(--text-3);z-index:2;}.turn-row {top:28px;}.update-row {top:125px;}
+.axis-time {position:absolute;top:204px;font-size:.7rem;color:var(--text-3);transform:translateX(-50%);white-space:nowrap;}
+.now-marker {position:absolute;top:5px;bottom:28px;border-left:1px solid #245fb3;font-size:.7rem;color:#245fb3;padding-left:4px;pointer-events:none;}
+.checkpoint {position:absolute;top:59px;transform:translateX(-50%);min-width:44px;height:56px;border:0;background:none;color:var(--text-2);font:inherit;font-size:.72rem;cursor:pointer;padding:0;display:flex;align-items:center;flex-direction:column;gap:3px;z-index:3;}
+.point-symbol {display:grid;place-items:center;min-width:40px;height:40px;border:1px solid #98a8ba;background:#fff;border-radius:5px;font-weight:650;}.point-state {font-size:.64rem;white-space:nowrap;}
+.checkpoint.clean .point-symbol {background:#e9f3ed;color:#176745;border-color:#88b49b;}.checkpoint.degraded .point-symbol {background:#fff4dd;color:#855400;}.checkpoint.aborted .point-symbol {background:#fff0ef;color:#ac2929;}.checkpoint.running .point-symbol {background:#e9f1ff;color:#245fb3;}.checkpoint.missed .point-symbol {border-style:dashed;}
+.checkpoint[aria-pressed=true] .point-symbol {outline:2px solid #245fb3;outline-offset:3px;}
+.update-point {top:150px;}.update-point .point-symbol {min-width:28px;height:28px;margin-top:8px;border-radius:50%;color:#536982;background:#f0f3f7;}
+.checkpoint-detail {background:#f7f9fc;border:1px solid var(--border);border-radius:6px;padding:18px;min-height:120px;}
+.checkpoint-detail h5 {font-size:1rem;font-weight:650;}.checkpoint-detail p {font-size:.83rem;margin-top:8px;line-height:1.6;}.checkpoint-meta {color:var(--text-2);}.checkpoint-detail .checkpoint-note {color:var(--text-3);font-size:.76rem;}
+.checkpoint-work {list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin-top:16px;}.checkpoint-work li {font-size:.8rem;line-height:1.5;}.checkpoint-work strong,.checkpoint-work span {display:block;}.checkpoint-work span {color:var(--text-2);margin-top:3px;}
+.turn-details {margin-top:20px;}.turn-details summary {padding:10px 0;}.turn-stamp {font-size:.75rem;line-height:1.6;margin-top:16px;}.tl-list li {padding:14px 0;}
+@media(max-width:520px){.st-wrap {padding:0 16px;}.st-top .back {font-size:.75rem;}.svc,.turn-system {padding:18px 16px;}.svc-head {flex-wrap:wrap;gap:6px;}.svc-state {font-size:.78rem;}.svc-foot {font-size:.66rem;}.up-pct small {font-size:.65rem;}.checkpoint-work {grid-template-columns:1fr;}.zoom-controls {width:100%;justify-content:flex-end;}.tl-summary {display:grid;gap:10px;}.tl-badge {width:fit-content;}.tl-day {font-size:.8rem;}.checkpoint-detail {padding:14px;}.banner {padding-top:26px;}}
+.checkpoint-nav {display:flex;justify-content:space-between;gap:12px;margin-top:18px;}.checkpoint-nav button {font:inherit;font-size:.75rem;min-height:44px;padding:6px 10px;background:#fff;border:1px solid var(--border);border-radius:5px;color:var(--text-2);cursor:pointer;}.checkpoint-nav button:disabled {opacity:.4;cursor:default;}
+.compact-updates .update-point {min-width:12px;}.compact-updates .update-point .point-symbol {min-width:8px;width:8px;height:8px;margin-top:20px;font-size:0;border-color:#71879e;}
+.compact-turns .turn-point {min-width:16px;}.compact-turns .turn-point .point-symbol {min-width:12px;width:12px;height:12px;margin-top:18px;font-size:0;}.compact-turns .point-state {display:none;}

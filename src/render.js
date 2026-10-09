@@ -73,7 +73,8 @@ function render(data, nowIso, turns) {
 <title>System status - Lakeside Games</title>
 <meta name="description" content="Current operational status of Lakeside Games services.">
 <meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="60">
+<noscript><meta http-equiv="refresh" content="60"></noscript>
+
 <link rel="icon" type="image/svg+xml" href="/status/assets/lakeside-mark.svg">
 <link rel="stylesheet" href="/status/assets/site.css">
 <script src="/status/assets/local-time.js" defer></script>
@@ -193,9 +194,10 @@ function render(data, nowIso, turns) {
   .st-foot a:hover { color: var(--text); }
   .st-foot .stamp { font-variant-numeric: tabular-nums; }
 </style>
+<link rel="stylesheet" href="/status/assets/status.css">
 </head>
 <body>
-<div class="scene" aria-hidden="true" style="position:fixed;inset:0;z-index:-1;background:radial-gradient(46rem 30rem at 72% -12%, rgba(56,189,248,0.07), transparent 60%);"></div>
+
 <div class="st-wrap">
   <header class="st-top">
     <img src="/status/assets/lakeside-mark.svg" alt="">
