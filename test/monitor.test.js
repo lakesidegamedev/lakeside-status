@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { probe, turnSnapshot, view, SERVICES } from '../src/monitor.js';
 import { render } from '../src/render.js';
 import { renderTurnStatus, timelineModel } from '../src/turns.js';
-import { xFor, labelStep, placeLabels, fitText, subhourTimes, countdown, zoomWindow, checkpoints, HOUR } from '../public/status/assets/turn-timeline.js';
+import { xFor, labelStep, placeLabels, fitText, subhourTimes, countdown, zoomWindow, checkpoints, completedTransitions, HOUR } from '../public/status/assets/turn-timeline.js';
 import worker from '../src/worker.js';
 
 test('retry recovers a transient failure without recording downtime', async () => {
@@ -258,4 +258,12 @@ test('between-turn checkpoints never infer a successful outcome and respect paus
   assert.ok(points.filter(p=>p.kind==='update').every(p=>p.state==='unobserved'));
   model.paused=true;
   assert.equal(checkpoints(model,0,2*HOUR,HOUR).filter(p=>p.kind==='update').length,1);
+});
+
+
+test('completion animation follows recorded transitions and never clock passage', () => {
+  const old={turns:[{at:1,state:'upcoming'},{at:2,state:'running'},{at:3,state:'clean'}]};
+  const next={turns:[{at:1,state:'clean'},{at:2,state:'aborted'},{at:3,state:'clean'},{at:4,state:'clean'}]};
+  assert.deepEqual(completedTransitions(old,next),[1,2]);
+  assert.deepEqual(completedTransitions(next,next),[]);
 });
