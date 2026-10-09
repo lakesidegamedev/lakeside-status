@@ -1,6 +1,6 @@
 // Rewrites server-rendered UTC times in the viewer's time zone. Without this
 // script the page still shows correct UTC times.
-(() => {
+function localizeTimes() {
   const formats = {
     full: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' },
     short: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
@@ -15,4 +15,6 @@
     const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName');
     for (const el of document.querySelectorAll('[data-tz-note]')) el.textContent = `Times in your local time${zone ? ' (' + zone.value + ')' : ''}.`;
   } catch (_) { /* Keep the UTC text. */ }
-})();
+}
+localizeTimes();
+document.addEventListener('status:refresh',localizeTimes);

@@ -75,6 +75,11 @@ export function checkpoints(model, from, to, now) {
     .map(t => ({ ...t, kind: 'update', state: 'unobserved', labels: model.subhour.find(s => s.minute === t.minute).labels }));
   return [...turns, ...updates].sort((a,b) => a.at - b.at);
 }
+export function completedTransitions(previous, next) {
+  const states = new Map(previous.turns.map(t => [t.at,t.state]));
+  return next.turns.filter(t => ['clean','degraded','aborted'].includes(t.state) &&
+    ['upcoming','running'].includes(states.get(t.at))).map(t => t.at);
+}
 const time = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const states = { clean: 'Clean', degraded: 'Degraded', aborted: 'Aborted', missed: 'No turn recorded', running: 'Running', upcoming: 'Scheduled' };
 function element(tag, cls, text) {
@@ -83,7 +88,9 @@ function element(tag, cls, text) {
   return el;
 }
 function start(root) {
-  const model = JSON.parse(root.dataset.turnTimeline);
+  let model = JSON.parse(root.dataset.turnTimeline);
+  const enteredAt = Date.now();
+  const completions = new Map();
   const viewport = root.querySelector('.timeline-viewport');
   const track = root.querySelector('.timeline-track');
   const detail = root.querySelector('.checkpoint-detail');
@@ -143,6 +150,8 @@ function start(root) {
     for (const point of points) {
       const turn = point.kind === 'turn';
       const button = element('button', `checkpoint ${turn ? 'turn-point '+point.state : 'update-point'}`);
+      if (Date.now()-enteredAt < 450) button.classList.add('checkpoint-enter');
+      if ((completions.get(point.at) || 0) > Date.now() && turn) button.classList.add('checkpoint-complete');
       button.type = 'button';button.dataset.key = `${point.kind}:${point.at}`;
       button.style.left = `${x(point.at)}px`;
       const label = turn ? point.turn == null ? 'Turn' : `T${point.turn}` : point.weight > 1 ? ':30' : `:${point.minute}`;
@@ -193,19 +202,44 @@ function start(root) {
   setInterval(()=> {
     for(const el of document.querySelectorAll('[data-countdown]')) el.textContent=countdown(Date.parse(el.dataset.countdown)-Date.now());
   },1000);
-  // Preserve the viewport and selection while polling the fresh page snapshot.
-  setInterval(async()=> {
+  // Apply fresh tracker outcomes without losing zoom, focus or scroll position.
+  let refreshing = false;
+  async function refresh() {
+    if (refreshing || pointers.size || document.hidden) return;
+    refreshing = true;
     try {
-      const response=await fetch('/api/status');if(!response.ok)return;
-      const snapshot=await response.json();
-      if(snapshot.checkedAt) {
-        // Reload only when idle, retaining zoom and selection in session storage.
-        sessionStorage.setItem('turn-view',JSON.stringify({from,span,key:`${selected?.kind||'turn'}:${selected?.at}`}));
-        if(!pointers.size && !document.hidden) location.reload();
+      const response = await fetch('/', {cache:'no-store'});
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(),'text/html');
+      const fresh = page.querySelector('.checkpoint-explorer');
+      if (!fresh) return;
+      const next = JSON.parse(fresh.dataset.turnTimeline);
+      for (const at of completedTransitions(model,next)) completions.set(at,Date.now()+700);
+      model = next;
+      // Monitoring summaries refresh too. Details stay open if being read.
+      for (const selector of ['.banner','.svc-main','.tl-summary','.turn-stamp','.st-foot']) {
+        const targets = [...document.querySelectorAll(selector)];
+        [...page.querySelectorAll(selector)].forEach((source,i) => {
+          if (targets[i]) targets[i].replaceWith(source.cloneNode(true));
+        });
       }
+      const focused = document.activeElement;
+      draw();
+      const point = checkpoints(model,Date.now()-24*HOUR,Date.now()+24*HOUR,Date.now())
+        .find(p => p.at === selected?.at && p.kind === (selected?.kind || 'turn'));
+      if (point) {
+        const navIndex = [...detail.querySelectorAll('button')].indexOf(focused);
+        show(point);
+        if (navIndex >= 0) detail.querySelectorAll('button')[navIndex]?.focus({preventScroll:true});
+      }
+      document.dispatchEvent(new Event('status:refresh'));
+      for (const [at,until] of completions) if(until<Date.now())completions.delete(at);
     } catch { /* Keep the recorded snapshot if the network is unavailable. */ }
-  },60_000);
-  try {const saved=JSON.parse(sessionStorage.getItem('turn-view'));if(saved && Number.isFinite(saved.from) && saved.span>=HOUR && saved.span<=24*HOUR){from=saved.from;span=saved.span;draw();const point=points.find(p=>`${p.kind}:${p.at}`===saved.key);if(point)show(point);}}catch{}
+    finally { refreshing = false; }
+  }
+  setInterval(refresh,30_000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+
 }
 if (typeof document !== 'undefined') {
   let live = false;
