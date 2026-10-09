@@ -124,7 +124,7 @@ test('sub-hour ticks keep only public fields and valid minutes', async () => {
   ] } };
   const result = await turnSnapshot(null, async () => Response.json(withTicks));
   assert.ok(!JSON.stringify(result).includes('private'));
-  assert.deepEqual(result.data.subhour, { intervalMinutes: 15, observed: false, ticks: [
+  assert.deepEqual(result.data.subhour, { intervalMinutes: 15, observed: false, runs: [], ticks: [
     { id: 'markets', label: 'Market update', detail: 'Stock prices refresh between turns', minutes: [15, 30, 45] }
   ] });
 });
@@ -274,4 +274,19 @@ test('status refresh permits same-origin fetches while retaining a restrictive p
   const response=await worker.fetch(new Request('https://status.example/unknown'),{});
   assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self';/);
   assert.match(response.headers.get('Content-Security-Policy'),/default-src 'none';/);
+});
+
+
+test('observed quarter-hour outcomes preserve safe fields and exclude raw error details', async () => {
+  const snapshot=await turnSnapshot(null,async()=>Response.json({...feed(),subhour:{...subhour,observed:true,runs:[{id:'markets',at:'2026-10-08T13:15:00Z',startedAt:'2026-10-08T13:15:01Z',state:'degraded',durationMs:1200,turn:44,corpsRepriced:7,failures:['growth','private error'],error:'private exception'}]}}));
+  const model=timelineModel(snapshot.data,Date.parse('2026-10-08T13:52:00Z'));
+  assert.ok(!JSON.stringify(model).includes('private'));
+  const point=checkpoints(model,Date.parse('2026-10-08T13:00:00Z'),Date.parse('2026-10-08T14:00:00Z'),Date.parse('2026-10-08T13:52:00Z')).find(p=>p.kind==='update');
+  assert.equal(point.state,'degraded');assert.equal(point.runs[0].durationMs,1200);
+});
+test('a newly observed quarter-hour completion animates once, without animating old history', () => {
+  const old={turns:[],generatedAt:100,checkpointRuns:[]};
+  const next={turns:[],checkpointRuns:[{id:'markets',at:120,startedAt:120,state:'clean'},{id:'markets',at:10,startedAt:10,state:'clean'}]};
+  assert.deepEqual(completedTransitions(old,next),[120]);
+  assert.deepEqual(completedTransitions(next,next),[]);
 });

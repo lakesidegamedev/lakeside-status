@@ -69,7 +69,14 @@ function publicExtras(data) {
       id: t.id, label: text(t.label, 60), detail: text(t.detail, 160),
       minutes: [...new Set(t.minutes.filter((m) => Number.isInteger(m) && m >= 1 && m <= 59))].sort((a, b) => a - b).slice(0, 12)
     })).filter((t) => t.minutes.length);
-    extras.subhour = { intervalMinutes: int(sub.intervalMinutes, 1), observed: sub.observed === true, ticks };
+    const runs = (Array.isArray(sub.runs) ? sub.runs.slice(-160) : []).filter(r => r &&
+      ['markets','half-hour'].includes(r.id) && when(r.at) && when(r.startedAt) &&
+      ['running','clean','degraded','aborted','skipped','incomplete'].includes(r.state)).map(r => ({
+        id:r.id, at:r.at, startedAt:r.startedAt, state:r.state, durationMs:num(r.durationMs),
+        turn:int(r.turn), corpsRepriced:int(r.corpsRepriced),
+        failures:(Array.isArray(r.failures) ? r.failures : []).filter(n => ['elections','growth','inflation','forex','markets'].includes(n))
+      }));
+    extras.subhour = { intervalMinutes: int(sub.intervalMinutes, 1), observed: sub.observed === true, ticks, runs };
   }
   return extras;
 }
@@ -167,6 +174,8 @@ function timelineModel(data, now) {
   }
   return {
     intervalMinutes: data.intervalMinutes, paused,
+    generatedAt: Date.parse(data.generatedAt),
+    checkpointRuns: (data.subhour?.runs || []).map(r => ({...r,at:Date.parse(r.at),startedAt:Date.parse(r.startedAt)})),
     activities: (data.periodic || []).map(({label, detail, everyTurns, recent, upcoming}) => ({label, detail, everyTurns, turns: [...recent, ...upcoming].map((r) => r.turn)})),
     updates: data.subhour?.ticks || [],
     turns: turns.sort((a, b) => a.at - b.at),
@@ -262,7 +271,7 @@ function renderDetails(data, now) {
   if (data.subhour?.ticks?.length) {
     between = `<h4 class="th-sub">Between turns</h4><ul class="tl-list">${data.subhour.ticks.map((t) =>
       `<li><strong>${esc(t.label)}</strong> <span class="tl-cad">At ${esc(minutesText(t.minutes))} past each hour</span>${t.detail ? `<span>${esc(t.detail)}.</span>` : ''}</li>`).join('')}</ul>
-      ${data.subhour.observed ? '' : '<p class="turn-desc">These run on the clock. Their results are not tracked on this page yet.</p>'}`;
+      ${data.subhour.observed ? '<p class="turn-desc">Checkpoint outcomes are recorded below the timeline. Older checkpoints without a run remain untracked.</p>' : '<p class="turn-desc">These run on the clock. Their results are not tracked on this page yet.</p>'}`;
   }
   const outcomes = `<h4 class="th-sub">Turn outcomes</h4><p class="turn-desc">One entry per scheduled ${esc(data.intervalMinutes)} minute slot${data.sinceTurn == null ? '' : ' since T' + esc(data.sinceTurn)}, newest first, in UTC.</p>
     <ul class="tl-outcomes">${data.slots.slice().reverse().map((slot) => `<li>${esc(slotDescription(slot))}</li>`).join('')}</ul>`;

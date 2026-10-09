@@ -72,16 +72,27 @@ export function checkpoints(model, from, to, now) {
   const turns = model.turns.filter(t => t.at >= from && t.at <= to).map(t => ({ ...t, kind: 'turn' }));
   const updates = subhourTimes(model.subhour, from, to)
     .filter(t => !(model.paused && t.at > now) && !model.turns.some(r => r.at === t.at))
-    .map(t => ({ ...t, kind: 'update', state: 'unobserved', labels: model.subhour.find(s => s.minute === t.minute).labels }));
+    .map(t => {
+      const latest = new Map();
+      for (const run of model.checkpointRuns || []) if(run.at === t.at) {
+        if(!latest.has(run.id) || latest.get(run.id).startedAt < run.startedAt) latest.set(run.id,run);
+      }
+      const runs = [...latest.values()];
+      const state = ['aborted','degraded','running','incomplete','skipped','clean'].find(s => runs.some(r => r.state===s)) || 'unobserved';
+      return {...t,kind:'update',state,runs,labels:model.subhour.find(s=>s.minute===t.minute).labels};
+    });
   return [...turns, ...updates].sort((a,b) => a.at - b.at);
 }
 export function completedTransitions(previous, next) {
   const states = new Map(previous.turns.map(t => [t.at,t.state]));
-  return next.turns.filter(t => ['clean','degraded','aborted'].includes(t.state) &&
-    ['upcoming','running'].includes(states.get(t.at))).map(t => t.at);
+  const updates = (next.checkpointRuns || []).filter(r => ['clean','degraded','aborted','skipped'].includes(r.state) &&
+    !(previous.checkpointRuns || []).some(old => old.id === r.id && old.at === r.at && ['clean','degraded','aborted','skipped'].includes(old.state)) &&
+    ((previous.checkpointRuns || []).some(old => old.id === r.id && old.at === r.at && old.state === 'running') || r.startedAt >= previous.generatedAt)).map(r=>r.at);
+  return [...new Set([...updates, ...next.turns.filter(t => ['clean','degraded','aborted'].includes(t.state) &&
+    ['upcoming','running'].includes(states.get(t.at))).map(t => t.at)])];
 }
 const time = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const states = { clean: 'Clean', degraded: 'Degraded', aborted: 'Aborted', missed: 'No turn recorded', running: 'Running', upcoming: 'Scheduled' };
+const states = { clean: 'Clean', degraded: 'Degraded', aborted: 'Aborted', missed: 'No turn recorded', running: 'Running', upcoming: 'Scheduled', skipped:'Skipped', incomplete:'No completion recorded', unobserved:'Outcome not tracked' };
 function element(tag, cls, text) {
   const el = document.createElement(tag); el.className = cls;
   if (text != null) el.textContent = text;
@@ -105,10 +116,17 @@ function start(root) {
     selected = point;
     detail.replaceChildren();
     const title = point.kind === 'update' ? point.labels.join(' + ') : point.turn == null ? 'Turn checkpoint' : `Turn ${point.turn}`;
-    detail.append(element('h5', '', title), element('p', 'checkpoint-meta', `${new Date(point.at).toLocaleDateString([], {month:'short',day:'numeric'})}, ${time(point.at)} · ${point.kind === 'update' ? point.at > Date.now() ? 'Scheduled update' : 'Outcome not tracked' : states[point.state]}`));
+    detail.append(element('h5', '', title), element('p', 'checkpoint-meta', `${new Date(point.at).toLocaleDateString([], {month:'short',day:'numeric'})}, ${time(point.at)} · ${point.kind === 'update' && !point.runs?.length ? point.at > Date.now() ? 'Scheduled update' : 'Outcome not tracked' : states[point.state]}`));
     if (point.kind === 'update') {
       for (const row of model.updates || []) if (point.labels.includes(row.label)) detail.append(element('p', '', row.detail));
-      detail.append(element('p', 'checkpoint-note', 'Clock schedule only. Execution results for these updates are not recorded by this tracker.'));
+      if(point.runs?.length) {
+        for(const run of point.runs) {
+          const label = model.updates.find(u=>u.id===run.id)?.label || run.id;
+          detail.append(element('p','',`${label}: ${states[run.state]}${run.durationMs==null ? '' : ', '+(run.durationMs/1000).toFixed(1)+' seconds'}`));
+          if(run.corpsRepriced != null) detail.append(element('p','checkpoint-note',`${run.corpsRepriced} corporations repriced`));
+          if(run.failures?.length) detail.append(element('p','checkpoint-note','Incomplete steps: '+run.failures.join(', ')));
+        }
+      } else detail.append(element('p', 'checkpoint-note', 'Clock schedule only. No execution result has been recorded for this checkpoint.'));
     } else {
       for (const a of point.attempts || []) detail.append(element('p', '', `Turn ${a.turn}: ${states[a.outcome]}, ${Math.round(a.seconds)} seconds`));
       const list = element('ul', 'checkpoint-work');
@@ -149,15 +167,15 @@ function start(root) {
     points = checkpoints(model, from, from+span, now);
     for (const point of points) {
       const turn = point.kind === 'turn';
-      const button = element('button', `checkpoint ${turn ? 'turn-point '+point.state : 'update-point'}`);
+      const button = element('button', `checkpoint ${turn ? 'turn-point '+point.state : 'update-point '+point.state}`);
       if (Date.now()-enteredAt < 450) button.classList.add('checkpoint-enter');
-      if ((completions.get(point.at) || 0) > Date.now() && turn) button.classList.add('checkpoint-complete');
+      if ((completions.get(point.at) || 0) > Date.now()) button.classList.add('checkpoint-complete');
       button.type = 'button';button.dataset.key = `${point.kind}:${point.at}`;
       button.style.left = `${x(point.at)}px`;
       const label = turn ? point.turn == null ? 'Turn' : `T${point.turn}` : point.weight > 1 ? ':30' : `:${point.minute}`;
       button.append(element('span','point-symbol',label));
       if (turn && span/ HOUR < width/65) button.append(element('span','point-state',states[point.state]));
-      button.setAttribute('aria-label', `${time(point.at)}, ${turn ? label+', '+states[point.state] : point.labels.join(', ')+', outcome not tracked'}`);
+      button.setAttribute('aria-label', `${time(point.at)}, ${turn ? label+', '+states[point.state] : point.labels.join(', ')+', '+states[point.state]}`);
       button.setAttribute('aria-pressed',String(selected?.at===point.at && (selected.kind||'turn')===point.kind));
       button.addEventListener('click',event=> { if (!moved || event.detail === 0) show(point); });
       track.append(button);
