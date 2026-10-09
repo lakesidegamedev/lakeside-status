@@ -14,9 +14,5 @@
     }
     const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName');
     for (const el of document.querySelectorAll('[data-tz-note]')) el.textContent = `Times in your local time${zone ? ' (' + zone.value + ')' : ''}.`;
-    for (const box of document.querySelectorAll('[data-scroll-now]')) {
-      const now = box.querySelector('.pw-now');
-      if (now && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, now.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft - box.clientWidth / 2);
-    }
   } catch (_) { /* Keep the UTC text. */ }
 })();
