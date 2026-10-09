@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { probe, turnSnapshot, view, SERVICES } from '../src/monitor.js';
 import { render } from '../src/render.js';
-import { renderTurnStatus } from '../src/turns.js';
+import { renderTurnStatus, timelineModel } from '../src/turns.js';
+import { xFor, labelStep, placeLabels, fitText, subhourTimes, countdown, HOUR } from '../public/status/assets/turn-timeline.js';
 import worker from '../src/worker.js';
 
 test('retry recovers a transient failure without recording downtime', async () => {
@@ -103,55 +104,125 @@ test('turn feed keeps health, schedule and periodic work as public fields only',
 });
 
 test('a malformed optional section is dropped without discarding the slot history', async () => {
-  const broken = { ...feed(), health: 'oops', periodic: 'oops', schedule: null };
+  const broken = { ...feed(), health: 'oops', periodic: 'oops', schedule: null, subhour: { ticks: 'oops' } };
   const result = await turnSnapshot(null, async () => Response.json(broken));
   assert.equal(result.failed, false);
   assert.equal(result.data.slots.length, 1);
   assert.equal(result.data.periodic, undefined);
+  assert.equal(result.data.subhour, undefined);
   const html = renderTurnStatus(result, Date.parse('2026-10-08T13:52:00Z'));
-  assert.match(html, /Hourly schedule/);
-  assert.doesNotMatch(html, /Periodic work/);
+  assert.match(html, /data-turn-timeline/);
+  assert.match(html, /Last turn <b>T44<\/b>/);
+  assert.doesNotMatch(html, /Periodic work|Between turns/);
 });
 
-test('turn health panel renders summary, hourly strip and a periodic timeline with a now marker', async () => {
-  const snapshot = await turnSnapshot(null, async () => Response.json(feed()));
+test('sub-hour ticks keep only public fields and valid minutes', async () => {
+  const withTicks = { ...feed(), subhour: { intervalMinutes: 15, observed: false, secret: 'private', ticks: [
+    { id: 'markets', label: 'Market update', detail: 'Stock prices refresh between turns', minutes: [45, 15, 30, 30, 0, 61, 'x'], phase: 'private' },
+    { id: 'Bad Id!', label: 'Rejected', minutes: [30] },
+    { id: 'empty', label: 'No minutes', minutes: [0] }
+  ] } };
+  const result = await turnSnapshot(null, async () => Response.json(withTicks));
+  assert.ok(!JSON.stringify(result).includes('private'));
+  assert.deepEqual(result.data.subhour, { intervalMinutes: 15, observed: false, ticks: [
+    { id: 'markets', label: 'Market update', detail: 'Stock prices refresh between turns', minutes: [15, 30, 45] }
+  ] });
+});
+
+const subhour = { intervalMinutes: 15, observed: false, ticks: [
+  { id: 'markets', label: 'Market update', detail: 'Stock prices refresh between turns', minutes: [15, 30, 45] },
+  { id: 'half-hour', label: 'Half-hour update', detail: 'Election results update halfway between turns', minutes: [30] }
+] };
+
+test('turn card is one summary line, one live timeline and collapsed details', async () => {
+  const snapshot = await turnSnapshot(null, async () => Response.json({ ...feed(), subhour }));
   const html = renderTurnStatus(snapshot, Date.parse('2026-10-08T13:52:00Z'));
   assert.match(html, /<li class="turn-system" id="ahd-turns"/);
-  assert.match(html, /Turn health/);
-  assert.match(html, /Last turn<\/span><span class="th-v">T44/);
-  assert.match(html, /Next turn<\/span><span class="th-v">T45/);
-  assert.match(html, /in 8 min/);
-  assert.match(html, /<td>23 <small>\(95\.8%\)<\/small><\/td><td>26 <small>\(60\.4%\)<\/small><\/td>/);
-  assert.match(html, /<td>2m 03s<\/td><td>2m 39s<\/td>/);
-  assert.match(html, /<td>95\.8%<\/td><td>90\.7%<\/td>/);
-  assert.ok(html.indexOf('Hourly schedule') < html.indexOf('Periodic work'));
-  assert.equal((html.match(/class="pw-now"/g) || []).length, 3);
-  assert.equal((html.match(/data-scroll-now/g) || []).length, 3);
-  assert.equal((html.match(/class="pw-chip pw-empty"/g) || []).length, 4);
-  assert.match(html, /Every 12 turns/);
-  assert.match(html, /pw-past o-degraded[^>]*><b>T36<\/b>/);
-  assert.match(html, /Not timed/);
-  assert.match(html, /<time datetime="2026-10-08T17:00:00.000Z" data-local="short">Oct 8, 17:00<\/time>/);
-  assert.match(html, /data-tz-note/);
-  const order = ['Full turn', 'Government bond auctions', 'Quarterly savings interest'].map((label) => html.indexOf(label));
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  const row = html.slice(html.indexOf('Government bond auctions'));
-  assert.ok(row.indexOf('T36') < row.indexOf('pw-now') && row.indexOf('pw-now') < row.indexOf('T48'));
+  assert.match(html, /<div class="tl-summary"><span class="tl-badge text-clean">Healthy<\/span>/);
+  assert.match(html, /Last turn <b>T44<\/b> <em class="text-clean">clean<\/em>, 1m 58s/);
+  assert.match(html, /Next turn <b>T45<\/b> <span class="tl-count" data-countdown="2026-10-08T14:00:00\+00:00">in 8 min<\/span>/);
+  assert.match(html, /24 h: 95\.8% on time, 95\.8% clean, median 2m 03s/);
+  assert.equal((html.match(/<canvas /g) || []).length, 1);
+  assert.match(html, /<details class="turn-details"><summary>Details<\/summary><table class="th-table">/);
+  const details = html.slice(html.indexOf('<details'));
+  assert.match(details, /<td>23 <small>\(95\.8%\)<\/small><\/td><td>26 <small>\(60\.4%\)<\/small><\/td>/);
+  assert.match(details, /Periodic work/);
+  assert.match(details, /Every 12 turns/);
+  assert.match(details, /Between turns/);
+  assert.match(details, /At :15, :30 and :45 past each hour/);
+  assert.match(details, /not tracked on this page yet/);
+  assert.ok(html.indexOf('<canvas') < html.indexOf('<details'));
+  for (const old of ['turn-track', 'pw-track', 'th-tiles', 'Hourly schedule', 'data-scroll-now']) assert.ok(!html.includes(old), old);
+  assert.match(html, /Recent: T44 clean/);
+  assert.match(html, /Coming up: T45 at <time datetime="2026-10-08T14:00:00.000Z" data-local="short">/);
 });
 
-test('an older feed without the new sections still renders the hourly strip', () => {
+test('timeline model spans the window from feed data, groups heavy work and lists sub-hour minutes', async () => {
+  const { data } = await turnSnapshot(null, async () => Response.json({ ...feed(), subhour }));
+  const now = Date.parse('2026-10-08T13:52:00Z');
+  const model = timelineModel(data, now);
+  assert.deepEqual(model.turns[0], { at: Date.parse('2026-10-08T13:00:00Z'), turn: 44, state: 'clean' });
+  assert.deepEqual(model.turns[1], { at: Date.parse('2026-10-08T14:00:00Z'), turn: 45, state: 'upcoming' });
+  assert.ok(model.turns.at(-1).at >= now + 6 * 3_600_000);
+  assert.ok(model.turns.every((t, i) => i === 0 || t.at > model.turns[i - 1].at));
+  assert.deepEqual(model.marks.map((m) => [m.turn, m.labels]), [[48, ['Government bond auctions']]]);
+  assert.deepEqual(model.subhour, [{ minute: 15, labels: ['Market update'] }, { minute: 30, labels: ['Market update', 'Half-hour update'] }, { minute: 45, labels: ['Market update'] }]);
+  const embedded = renderTurnStatus({ data }, now).match(/data-turn-timeline="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  assert.deepEqual(JSON.parse(embedded), model);
+});
+
+test('an older feed without the new sections still renders the summary and timeline', () => {
   const { health, schedule, periodic, ...old } = feed();
   const html = renderTurnStatus({ failed: false, data: old }, Date.parse('2026-10-08T13:52:00Z'));
-  assert.match(html, /turn-track/);
-  assert.doesNotMatch(html, /th-table|Periodic work/);
+  assert.match(html, /tl-summary/);
+  assert.match(html, /Last turn <b>T44<\/b> <em class="text-clean">clean<\/em>, 1m 58s/);
+  assert.match(html, /data-turn-timeline/);
+  assert.doesNotMatch(html, /th-table|Periodic work|Between turns|Next turn/);
 });
 
 test('a paused world and a running turn are described without projected times', async () => {
   const { periodic, ...base } = feed();
-  const paused = { ...base, schedule: { paused: true, runningTurn: null, nextTurn: 45, nextAt: null } };
-  assert.match(renderTurnStatus({ data: paused }, Date.parse('2026-10-08T13:52:00Z')), /no turns are scheduled/);
+  const paused = { ...base, subhour, schedule: { paused: true, runningTurn: null, nextTurn: 45, nextAt: null } };
+  const pausedHtml = renderTurnStatus({ data: paused }, Date.parse('2026-10-08T13:52:00Z'));
+  assert.match(pausedHtml, /No turns scheduled while the world is paused/);
+  assert.match(pausedHtml, /tl-badge text-missed">Paused/);
+  const model = timelineModel(paused, Date.parse('2026-10-08T13:52:00Z'));
+  assert.ok(model.paused && model.turns.every((t) => t.state !== 'upcoming'));
   const running = { ...base, schedule: { paused: false, runningTurn: 45, nextTurn: 46, nextAt: '2026-10-08T15:00:00Z' } };
-  assert.match(renderTurnStatus({ data: running }, Date.parse('2026-10-08T14:02:00Z')), /T45 is running now/);
+  const now = Date.parse('2026-10-08T14:02:00Z');
+  assert.match(renderTurnStatus({ data: running }, now), /<b>T45<\/b> running now\. Next turn <b>T46<\/b>/);
+  assert.deepEqual(timelineModel(running, now).turns.slice(1, 3).map((t) => [t.turn, t.state]), [[45, 'running'], [46, 'upcoming']]);
+});
+
+test('timeline geometry keeps now fixed at one third and thins labels on narrow widths', () => {
+  const now = Date.parse('2026-10-08T13:52:00Z');
+  for (const width of [1280, 390, 320]) {
+    assert.ok(Math.abs(xFor(now, now, 0, width) - width / 3) < 1e-9);
+    assert.ok(Math.abs(xFor(now + 1000, now + 1000, 0, width) - width / 3) < 1e-9);
+  }
+  assert.ok(xFor(now - 3 * HOUR, now, 0, 900) === 0 && xFor(now + 6 * HOUR, now, 0, 900) === 900);
+  assert.equal(labelStep(100, 50), 1);
+  assert.equal(labelStep(29, 50), 2);
+  assert.equal(labelStep(14, 50), 4);
+  const measure = (t) => t.length * 6;
+  const items = [0, 30, 60, 300].map((x) => ({ x, text: 'Government bond auctions +2' }));
+  const placed = placeLabels(items, 0, 320, measure);
+  assert.ok(placed.length >= 1);
+  for (let i = 1; i < placed.length; i += 1) assert.ok(placed[i].start >= placed[i - 1].start + placed[i - 1].width);
+  assert.ok(placed.every((p) => p.start >= 0 && p.start + p.width <= 320));
+  assert.ok(placed.some((p) => p.text.endsWith('...')));
+  assert.equal(fitText(measure, 'Short', 100), 'Short');
+});
+
+test('sub-hour ticks are drawn from the clock and countdowns read naturally', () => {
+  const from = Date.parse('2026-10-08T12:50:00Z');
+  const to = Date.parse('2026-10-08T14:20:00Z');
+  const ticks = subhourTimes([{ minute: 15, labels: ['a'] }, { minute: 30, labels: ['a', 'b'] }, { minute: 45, labels: ['a'] }], from, to);
+  assert.deepEqual(ticks.map((t) => new Date(t.at).toISOString().slice(11, 16)), ['13:15', '13:30', '13:45', '14:15']);
+  assert.deepEqual(ticks.map((t) => t.weight), [1, 2, 1, 1]);
+  assert.equal(countdown(8 * 60_000 + 5_000), 'in 8:05');
+  assert.equal(countdown(65 * 60_000), 'in 1h 05m');
+  assert.equal(countdown(-1), 'due now');
 });
 
 test('uptime shows the measured window and day tooltips carry check counts', () => {
@@ -168,4 +239,7 @@ test('the page allows only its own script, which rewrites times locally', async 
   const response = await worker.fetch(new Request('https://status.lakesidegames.net/'), env);
   assert.match(response.headers.get('Content-Security-Policy'), /script-src 'self';/);
   assert.match(await response.text(), /<script src="\/status\/assets\/local-time.js" defer><\/script>/);
+  const page = await (await worker.fetch(new Request('https://status.lakesidegames.net/'), env)).text();
+  assert.match(page, /<script type="module" src="\/status\/assets\/turn-timeline.js"><\/script>/);
+  assert.ok(!/<script>/.test(await (await worker.fetch(new Request('https://status.lakesidegames.net/'), env)).text()));
 });
