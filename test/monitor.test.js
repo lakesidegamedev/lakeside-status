@@ -267,3 +267,11 @@ test('completion animation follows recorded transitions and never clock passage'
   assert.deepEqual(completedTransitions(old,next),[1,2]);
   assert.deepEqual(completedTransitions(next,next),[]);
 });
+
+
+test('status refresh permits same-origin fetches while retaining a restrictive policy', async () => {
+  const {default:worker}=await import('../src/worker.js');
+  const response=await worker.fetch(new Request('https://status.example/unknown'),{});
+  assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self';/);
+  assert.match(response.headers.get('Content-Security-Policy'),/default-src 'none';/);
+});
