@@ -78,6 +78,7 @@ function render(data, nowIso, turns) {
 <link rel="icon" type="image/svg+xml" href="/status/assets/lakeside-mark.svg">
 <link rel="stylesheet" href="/status/assets/site.css">
 <script src="/status/assets/local-time.js" defer></script>
+<script src="/status/assets/nav.js" defer></script>
 <script type="module" src="/status/assets/turn-timeline.js"></script>
 <style>
   .ov-unknown { --wl: #a0a8b3; } .s-unknown { color: var(--text-3); }
@@ -197,14 +198,37 @@ function render(data, nowIso, turns) {
 <link rel="stylesheet" href="/status/assets/status.css">
 </head>
 <body>
+<div class="topbar"><div class="wrap"><nav aria-label="Primary">
+  <a class="brand" href="https://lakesidegames.net/">
+    <img src="/status/assets/lakeside-mark.svg" alt="Lakeside Games logo" width="32" height="32">
+    <span>Lakeside Games</span>
+  </a>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="4.5" x2="16" y2="4.5"></line><line x1="2" y1="9" x2="16" y2="9"></line><line x1="2" y1="13.5" x2="16" y2="13.5"></line></svg>
+  </button>
+  <div class="nav-links" id="site-nav">
+    <details class="nav-games">
+      <summary data-nav-prefix="/a-house-divided/ /metroforge/ /electioneer/ /games/">Games</summary>
+      <div class="nav-games-menu">
+        <a href="https://lakesidegames.net/a-house-divided/">A House Divided</a>
+        <a href="https://lakesidegames.net/metroforge/">MetroForge</a>
+        <a href="https://lakesidegames.net/electioneer/">Margin of Victory</a>
+        <a href="https://lakesidegames.net/games/grand-century/">Grand Century</a>
+        <a href="https://lakesidegames.net/games/rialto/">Rialto</a>
+        <a href="https://lakesidegames.net/games/verdigris/">Verdigris</a>
+        <a href="https://lakesidegames.net/games/ink-and-influence/">Ink &amp; Influence</a>
+      </div>
+    </details>
+    <a data-nav-prefix="/store/" href="https://lakesidegames.net/store/">Store</a>
+    <a data-nav-prefix="/download/" href="https://lakesidegames.net/download/">Download</a>
+    <a data-nav-prefix="/news/" href="https://lakesidegames.net/news/">News</a>
+    <a aria-current="page" class="active" data-nav-prefix="/status" href="https://status.lakesidegames.net/">Status</a>
+    <a class="nav-signin" data-nav-prefix="/account" href="https://lakesidegames.net/account">Account</a>
+  </div>
+</nav></div></div>
 
 <div class="st-wrap">
-  <header class="st-top">
-    <img src="/status/assets/lakeside-mark.svg" alt="">
-    <a href="https://lakesidegames.net/">Lakeside Games</a>
-    <span class="sp"></span>
-    <a class="back" href="https://lakesidegames.net/">Back to site</a>
-  </header>
+
 
   <div class="banner ov-${data.overall}">
     <div class="eyebrow">System status</div>
@@ -214,12 +238,10 @@ function render(data, nowIso, turns) {
   </div>
 
   ${rows}
-  <p class="turn-desc">Independent checks began October 8, 2026. Gray bars have no observations. Earlier measurements from the previous monitor are retained for audit and are excluded from these percentages.</p>
+  <aside class="monitor-note"><h2>About these measurements</h2><p>Checks run every minute, with a retry after a failed response. Uptime is the share of checks that responded successfully.</p><p>Monitoring began October 8, 2026. Gray bars mean no observations. Older records from the previous monitor are kept for audit and excluded from these percentages.</p></aside>
 
-  <footer class="st-foot">
-    <span>Checks every ${Math.round(CACHE_MS / 1000)} seconds. Failed checks are retried.</span>
-    <span class="stamp">Last checked ${esc(checkedIso.slice(0, 16).replace('T', ' '))} UTC</span>
-  </footer>
+  <div class="st-foot"><span>Independent service monitoring</span><span class="stamp">Last checked <time datetime="${esc(checkedIso)}" data-local="full">${esc(checkedIso.slice(0, 16).replace('T', ' '))} UTC</time></span></div>
+  <footer class="site-footer"><div class="footer-brand">Lakeside Games</div><p>An independent studio making simulation games.</p><nav aria-label="Footer"><a href="https://lakesidegames.net/about/">About</a><a href="https://lakesidegames.net/contact/">Contact</a><a href="https://lakesidegames.net/terms/">Terms</a><a href="https://lakesidegames.net/privacy/">Privacy</a><a href="https://lakesidegames.net/refund-policy/">Refund policy</a><a href="https://lakesidegames.net/account">Your account</a></nav><small>© 2026 Lakeside Games</small></footer>
 </div>
 </body>
 </html>`;
