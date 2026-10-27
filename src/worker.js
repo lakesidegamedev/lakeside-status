@@ -12,6 +12,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/status/assets/')) return env.ASSETS.fetch(request);
+    // Browsers ask the root for these regardless of the page's link tags.
+    if (url.pathname === '/favicon.ico' || url.pathname === '/apple-touch-icon.png') {
+      return env.ASSETS.fetch(new Request(new URL('/status/assets' + url.pathname, url), request));
+    }
     if (url.pathname === '/internal/collect' && request.method === 'POST') {
       if (!env.COLLECT_TOKEN || request.headers.get('Authorization') !== `Bearer ${env.COLLECT_TOKEN}`) return new Response('Unauthorized', { status: 401, headers });
       await collect(env);
