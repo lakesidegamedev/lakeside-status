@@ -75,7 +75,9 @@ function render(data, nowIso, turns) {
 <meta name="robots" content="noindex">
 <noscript><meta http-equiv="refresh" content="60"></noscript>
 
-<link rel="icon" type="image/svg+xml" href="/status/assets/lakeside-mark.svg">
+<link rel="icon" type="image/svg+xml" href="/status/assets/status-mark.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/status/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/status/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/status/assets/site.css">
 <script src="/status/assets/local-time.js" defer></script>
 <script src="/status/assets/nav.js" defer></script>
