@@ -78,6 +78,9 @@ function render(data, nowIso, turns) {
 <link rel="icon" type="image/svg+xml" href="/status/assets/status-mark.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/status/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/status/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#141F3A">
+<link rel="preload" href="/status/assets/fonts/fira-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/status/assets/fonts/fira-sans-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/status/assets/site.css">
 <script src="/status/assets/local-time.js" defer></script>
 <script src="/status/assets/nav.js" defer></script>
@@ -86,12 +89,6 @@ function render(data, nowIso, turns) {
   .ov-unknown { --wl: #a0a8b3; } .s-unknown { color: var(--text-3); }
   :root { --track-nd: rgba(234,240,246,0.08); }
   .st-wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
-  .st-top { display: flex; align-items: center; gap: 12px; padding: 26px 0; }
-  .st-top img { width: 30px; height: 30px; }
-  .st-top a { color: inherit; text-decoration: none; font-weight: 700; letter-spacing: -0.2px; }
-  .st-top .sp { flex: 1; }
-  .st-top .back { font-size: 0.86rem; color: var(--text-2); font-weight: 500; }
-  .st-top .back:hover { color: var(--text); }
 
   /* Overall banner: the headline IS the status. No badge, no pulse. A single
      waterline underscores it, tinted by state. */
@@ -199,37 +196,41 @@ function render(data, nowIso, turns) {
 </style>
 <link rel="stylesheet" href="/status/assets/status.css">
 </head>
-<body>
-<div class="topbar"><div class="wrap"><nav aria-label="Primary">
-  <a class="brand" href="https://lakesidegames.net/">
-    <img src="/status/assets/lakeside-mark.svg" alt="Lakeside Games logo" width="32" height="32">
-    <span>Lakeside Games</span>
-  </a>
-  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="4.5" x2="16" y2="4.5"></line><line x1="2" y1="9" x2="16" y2="9"></line><line x1="2" y1="13.5" x2="16" y2="13.5"></line></svg>
-  </button>
-  <div class="nav-links" id="site-nav">
-    <details class="nav-games">
-      <summary data-nav-prefix="/a-house-divided/ /metroforge/ /electioneer/ /games/">Games</summary>
-      <div class="nav-games-menu">
-        <a href="https://lakesidegames.net/a-house-divided/">A House Divided</a>
-        <a href="https://lakesidegames.net/metroforge/">MetroForge</a>
-        <a href="https://lakesidegames.net/electioneer/">Margin of Victory</a>
-        <a href="https://lakesidegames.net/games/grand-century/">Grand Century</a>
-        <a href="https://lakesidegames.net/games/rialto/">Rialto</a>
-        <a href="https://lakesidegames.net/games/verdigris/">Verdigris</a>
-        <a href="https://lakesidegames.net/games/ink-and-influence/">Ink &amp; Influence</a>
-      </div>
-    </details>
-    <a data-nav-prefix="/store/" href="https://lakesidegames.net/store/">Store</a>
-    <a data-nav-prefix="/download/" href="https://lakesidegames.net/download/">Download</a>
-    <a data-nav-prefix="/news/" href="https://lakesidegames.net/news/">News</a>
-    <a aria-current="page" class="active" data-nav-prefix="/status" href="https://status.lakesidegames.net/">Status</a>
-    <a class="nav-signin" data-nav-prefix="/account" href="https://lakesidegames.net/account">Account</a>
+<body id="top">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="https://lakesidegames.net/" aria-label="Lakeside Games, home">
+      <img src="/status/assets/lakeside-mark.svg" alt="" width="30" height="30">
+      <span>Lakeside Games</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">
+      <svg width="19" height="19" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="4.5" x2="16" y2="4.5"></line><line x1="2" y1="9" x2="16" y2="9"></line><line x1="2" y1="13.5" x2="16" y2="13.5"></line></svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Primary">
+      <details class="nav-games">
+        <summary>Games
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+        </summary>
+        <div class="nav-games-menu">
+          <div class="nav-menu-head"><span>Four games</span><a href="https://lakesidegames.net/games/">All games</a></div>
+          <a class="nav-game" href="https://lakesidegames.net/a-house-divided/"><span class="dot" style="--dot:var(--ahd)"></span><span><b>A House Divided</b><small>Political MMO · Browser and app</small></span></a>
+          <a class="nav-game" href="https://lakesidegames.net/corporate-warfare/"><span class="dot" style="--dot:var(--ink)"></span><span><b>Corporate Warfare</b><small>Economic strategy · Phone and desktop</small></span></a>
+          <a class="nav-game" href="https://lakesidegames.net/grand-century/"><span class="dot" style="--dot:var(--century)"></span><span><b>Grand Century</b><small>Grand strategy · Browser</small></span></a>
+          <a class="nav-game" href="https://lakesidegames.net/margin-of-victory/"><span class="dot" style="--dot:var(--election)"></span><span><b>Margin of Victory</b><small>Election strategy · Browser</small></span></a>
+        </div>
+      </details>
+      <a href="https://lakesidegames.net/services/">Services</a>
+      <a href="https://lakesidegames.net/news/">News</a>
+      <a href="https://www.patreon.com/AHouseDividedGame" rel="noopener">Store</a>
+      <a href="https://lakesidegames.net/download/">Download</a>
+      <a href="https://lakesidegames.net/about/">About</a>
+      <a class="nav-account" href="https://lakesidegames.net/account">Account</a>
+    </nav>
   </div>
-</nav></div></div>
+</header>
 
-<div class="st-wrap">
+<main id="main" class="st-wrap">
 
 
   <div class="banner ov-${data.overall}">
@@ -243,8 +244,65 @@ function render(data, nowIso, turns) {
   <aside class="monitor-note"><h2>About these measurements</h2><p>Checks run every minute, with a retry after a failed response. Uptime is the share of checks that responded successfully.</p><p>Monitoring began October 8, 2026. Gray bars mean no observations. Older records from the previous monitor are kept for audit and excluded from these percentages.</p></aside>
 
   <div class="st-foot"><span>Independent service monitoring</span><span class="stamp">Last checked <time datetime="${esc(checkedIso)}" data-local="full">${esc(checkedIso.slice(0, 16).replace('T', ' '))} UTC</time></span></div>
-  <footer class="site-footer"><div class="footer-brand">Lakeside Games</div><p>An independent studio making simulation games.</p><nav aria-label="Footer"><a href="https://lakesidegames.net/about/">About</a><a href="https://lakesidegames.net/contact/">Contact</a><a href="https://lakesidegames.net/terms/">Terms</a><a href="https://lakesidegames.net/privacy/">Privacy</a><a href="https://lakesidegames.net/refund-policy/">Refund policy</a><a href="https://lakesidegames.net/account">Your account</a></nav><small>© 2026 Lakeside Games</small></footer>
-</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="https://lakesidegames.net/" aria-label="Lakeside Games, home">
+          <img src="/status/assets/lakeside-mark.svg" alt="" width="28" height="28">
+          <span>Lakeside Games</span>
+        </a>
+        <p>An independent studio making deep simulation games about politics, business, and the systems underneath them.</p>
+      </div>
+      <div>
+        <h2>Games</h2>
+        <ul>
+          <li><a href="https://lakesidegames.net/a-house-divided/">A House Divided</a></li>
+          <li><a href="https://lakesidegames.net/corporate-warfare/">Corporate Warfare</a></li>
+          <li><a href="https://lakesidegames.net/grand-century/">Grand Century</a></li>
+          <li><a href="https://lakesidegames.net/margin-of-victory/">Margin of Victory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Studio</h2>
+        <ul>
+          <li><a href="https://lakesidegames.net/about/">About</a></li>
+          <li><a href="https://lakesidegames.net/news/">News</a></li>
+          <li><a href="https://lakesidegames.net/contact/">Contact</a></li>
+          <li><a href="https://github.com/lakesidegamedev" rel="noopener">GitHub</a></li>
+          <li><a href="https://www.patreon.com/AHouseDividedGame" rel="noopener">Patreon</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Services</h2>
+        <ul>
+          <li><a href="https://lakesidegames.net/services/#support">Get support</a></li>
+          <li><a href="https://ask.lakesidegames.net/">Ask</a></li>
+          <li><a href="https://docs.lakesidegames.net/">Docs</a></li>
+          <li><a href="https://status.lakesidegames.net/">Status</a></li>
+          <li><a href="https://lakesidegames.net/account">Your account</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Fine print</h2>
+        <ul>
+          <li><a href="https://lakesidegames.net/terms/">Terms of Service</a></li>
+          <li><a href="https://lakesidegames.net/privacy/">Privacy Policy</a></li>
+          <li><a href="https://lakesidegames.net/refund-policy/">Refund Policy</a></li>
+          <li><a href="https://lakesidegames.net/supporters/">Supporters</a></li>
+          <li><a href="https://www.patreon.com/AHouseDividedGame" rel="noopener">Store</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> Lakeside Games</span>
+      <span>Four games. One small studio.</span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
 </body>
 </html>`;
 }
