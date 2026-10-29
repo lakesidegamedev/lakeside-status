@@ -1,93 +1,133 @@
+/* Lakeside Games — shared navigation
+   One progressive enhancement for every page:
+   - mobile menu toggle (with aria state and outside click / Escape)
+   - accessible Games disclosure (click, Escape, outside click, arrow keys)
+   - current-section highlighting based on the URL
+   - footer year
+*/
 (function () {
-  'use strict';
+  "use strict";
 
-  var nav = document.querySelector('nav[aria-label="Primary"]') || document.querySelector('.topbar nav');
+  var nav = document.querySelector("nav[aria-label='Primary']") || document.querySelector(".site-nav") || document.querySelector(".topbar nav");
   if (!nav) return;
 
-  var toggle = nav.querySelector('.nav-toggle');
-  var links = nav.querySelector('.nav-links');
-  if (nav.getAttribute('aria-label') !== 'Primary' && links) {
-    nav.setAttribute('aria-label', 'Primary');
+  var toggle = nav.querySelector(".nav-toggle") || document.querySelector(".nav-toggle");
+  var panel = nav.querySelector(".site-nav") || nav.querySelector(".nav-links");
+  if (!panel && nav.classList.contains("site-nav")) panel = nav;
+  var header = nav.closest(".site-header") || nav.closest(".topbar") || document.querySelector(".site-header");
+  var games = nav.querySelector(".nav-games");
+  var gamesSummary = games ? games.querySelector("summary") : null;
+
+  if (!panel) return;
+  if (!panel.id) panel.id = "site-nav";
+  if (toggle) {
+    toggle.setAttribute("aria-controls", panel.id);
+    toggle.setAttribute("aria-expanded", panel.classList.contains("open") ? "true" : "false");
+  }
+
+  function setMenu(open) {
+    panel.classList.toggle("open", open);
     if (toggle) {
-      toggle.removeAttribute('onclick');
-      toggle.setAttribute('aria-controls', 'site-nav');
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     }
-    if (!links.id) links.id = 'site-nav';
-    var legacyGames = links.querySelector('a[href="/#games"]');
-    if (legacyGames) {
-      var details = document.createElement('details');
-      details.className = 'nav-games';
-      var summary = document.createElement('summary');
-      summary.textContent = 'Games';
-      summary.setAttribute('data-nav-prefix', '/a-house-divided/ /metroforge/ /electioneer/ /games/');
-      var menu = document.createElement('div');
-      menu.className = 'nav-games-menu';
-      [
-        ['/a-house-divided/', 'A House Divided'],
-        ['/metroforge/', 'MetroForge'],
-        ['/electioneer/', 'Margin of Victory'],
-        ['/games/grand-century/', 'Grand Century'],
-        ['/games/rialto/', 'Rialto'],
-        ['/games/verdigris/', 'Verdigris'],
-        ['/games/ink-and-influence/', 'Ink & Influence'],
-      ].forEach(function (item) {
-        var link = document.createElement('a');
-        link.href = item[0];
-        link.textContent = item[1];
-        menu.appendChild(link);
-      });
-      details.appendChild(summary);
-      details.appendChild(menu);
-      legacyGames.replaceWith(details);
-    }
-    links.querySelectorAll(':scope > a').forEach(function (item) {
-      var href = item.getAttribute('href') || '';
-      if (href.indexOf('/store/') === 0) item.setAttribute('data-nav-prefix', '/store/');
-      else if (href.indexOf('/news/') === 0) item.setAttribute('data-nav-prefix', '/news/');
-      else if (href.indexOf('/account') === 0) item.setAttribute('data-nav-prefix', '/account');
-      else if (href.indexOf('/download/') === 0) item.setAttribute('data-nav-prefix', '/download/');
-      else if (href.indexOf('/status') === 0) item.setAttribute('data-nav-prefix', '/status');
-    });
   }
-  var path = window.location.pathname || '/';
 
-  function matchesPrefix(prefixes) {
-    return prefixes.split(/\s+/).some(function (prefix) {
-      if (!prefix) return false;
-      var normalized = prefix.endsWith('/') ? prefix : prefix + '/';
-      return path === prefix || path.indexOf(normalized) === 0;
+  function closeGames() {
+    if (games && games.open) games.open = false;
+  }
+
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      setMenu(!panel.classList.contains("open"));
+      if (panel.classList.contains("open")) closeGames();
     });
   }
 
-  nav.querySelectorAll('[data-nav-prefix]').forEach(function (item) {
-    if (!matchesPrefix(item.getAttribute('data-nav-prefix'))) return;
-    item.classList.add('active');
-    item.setAttribute('aria-current', 'page');
-    // Highlight the Games summary for game routes, but keep its menu closed
-    // until the visitor deliberately opens it. An active route should not
-    // cover the page hero on first load.
+  // Any link click closes the mobile panel.
+  panel.addEventListener("click", function (event) {
+    if (event.target.closest("a")) {
+      setMenu(false);
+      closeGames();
+    }
   });
 
-  if (toggle && links) {
-    toggle.addEventListener('click', function () {
-      var open = links.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    });
+  document.addEventListener("click", function (event) {
+    if (header && header.contains(event.target)) return;
+    if (nav.contains(event.target)) return;
+    setMenu(false);
+    closeGames();
+  });
 
-    links.addEventListener('click', function (event) {
-      if (event.target.closest('a')) {
-        links.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-label', 'Open menu');
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      setMenu(false);
+      closeGames();
+      if (toggle && document.activeElement && nav.contains(document.activeElement)) {
+        toggle.focus();
+      }
+    }
+  });
+
+  // A disclosure that also works from the keyboard without trapping focus.
+  if (games && gamesSummary) {
+    gamesSummary.addEventListener("keydown", function (event) {
+      var items = games.querySelectorAll(".nav-games-menu a");
+      if (!items.length) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        games.open = true;
+        items[0].focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        games.open = true;
+        items[items.length - 1].focus();
       }
     });
 
-    document.addEventListener('click', function (event) {
-      if (nav.contains(event.target)) return;
-      links.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-label', 'Open menu');
+    games.addEventListener("keydown", function (event) {
+      var items = Array.prototype.slice.call(games.querySelectorAll(".nav-games-menu a"));
+      var index = items.indexOf(document.activeElement);
+      if (index === -1) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        items[(index + 1) % items.length].focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        items[(index - 1 + items.length) % items.length].focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        items[0].focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      }
     });
+
+    // Keep the disclosure honest when the viewport changes.
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 960) setMenu(false);
+    }, { passive: true });
   }
+
+  // Highlight the current section, including nested paths.
+  var path = window.location.pathname || "/";
+  function matches(prefix) {
+    var value = String(prefix || "").trim();
+    if (!value) return false;
+    var normalized = value.endsWith("/") ? value : value + "/";
+    return path === value || path.indexOf(normalized) === 0;
+  }
+
+  var items = nav.querySelectorAll("[data-nav-prefix]");
+  for (var i = 0; i < items.length; i++) {
+    var prefixes = (items[i].getAttribute("data-nav-prefix") || "").split(/\s+/);
+    var active = prefixes.some(matches);
+    if (!active) continue;
+    items[i].classList.add("active");
+    items[i].setAttribute("aria-current", "page");
+  }
+
+  var year = document.querySelectorAll("[data-year]");
+  for (var j = 0; j < year.length; j++) year[j].textContent = String(new Date().getFullYear());
 }());
