@@ -1,13 +1,17 @@
 import { validate, publicExtras } from './turns.js';
 
 export const SERVICES = [
-  { key: 'ahd', name: 'A House Divided', note: 'Game application', accent: '#8b76f6', group: 'Games', url: 'https://www.ahousedividedgame.com/api/health', jsonHealth: true },
-  { key: 'electioneer', name: 'Margin of Victory', note: 'Game services', accent: '#e8b45c', group: 'Games', url: 'https://lakesidegames.net/games/electioneer/api/health' },
-  { key: 'metroforge', name: 'MetroForge', note: 'Website and downloads', accent: '#6baef6', group: 'Games', url: 'https://lakesidegames.net/games/metroforge/' },
-  { key: 'site', name: 'Lakeside Games website', note: 'Studio website', accent: '#35c98b', group: 'Platform', url: 'https://lakesidegames.net/' },
-  { key: 'accounts', name: 'Accounts', note: 'Sign-in and account portal', accent: '#6baef6', group: 'Platform', url: 'https://lakesidegames.net/account' },
-  { key: 'ask', name: 'Ask Lakeside', note: 'Help and knowledge services', accent: '#8b76f6', group: 'Platform', url: 'https://ask.lakesidegames.net/healthz' }
+  { key: 'ahd', name: 'A House Divided', note: 'Game application', accent: '#e8b04a', group: 'Games', url: 'https://www.ahousedividedgame.com/api/health', jsonHealth: true },
+  { key: 'grand-century', name: 'Grand Century', note: 'Browser game', accent: '#7d9ad8', group: 'Games', url: 'https://lakesidegames.net/games/grand-century/' },
+  { key: 'accounts', name: 'Sign-in', note: 'Lakeside and Discord sign-in', accent: '#7f96c8', group: 'Accounts and downloads', url: 'https://auth.ahousedividedgame.com/healthz', healthy: (h) => h.ok === true },
+  { key: 'downloads', name: 'Downloads', note: 'Desktop and mobile apps', accent: '#45c4a4', group: 'Accounts and downloads', url: 'https://lakesidegames.net/download/releases.json', healthy: (h) => Boolean(h.products) },
+  { key: 'cdn', name: 'Game media', note: 'Maps, images and portraits', accent: '#5bb9c9', group: 'Accounts and downloads', url: 'https://cdn.ahousedividedgame.com/static/maps/uk-nuts1.json' },
+  { key: 'site', name: 'Lakeside Games website', note: 'Studio website and news', accent: '#f2842f', group: 'Accounts and downloads', url: 'https://lakesidegames.net/' },
+  { key: 'ask', name: 'Ask Lakeside', note: 'Answers about the games', accent: '#a9badf', group: 'Help', url: 'https://ask.lakesidegames.net/healthz' },
+  { key: 'docs', name: 'Docs', note: 'Game guides and reference', accent: '#a9badf', group: 'Help', url: 'https://docs.lakesidegames.net/' },
+  { key: 'wiki', name: 'A House Divided Wiki', note: 'Community wiki', accent: '#e8b04a', group: 'Help', url: 'https://wiki.ahousedividedgame.com/' }
 ];
+export const GROUPS = ['Games', 'Accounts and downloads', 'Help'];
 const FEED = 'https://lakesidegames.net/status/ahd-turns.json';
 const MINUTE = 60_000;
 
@@ -25,6 +29,8 @@ export async function attempt(service, fetcher = fetch, timeoutMs = 6000) {
     if (ok && service.jsonHealth) {
       const health = await response.json();
       ok = health.status === 'ok' && health.checks?.app === 'ok';
+    } else if (ok && service.healthy) {
+      ok = await response.json().then(service.healthy, () => false);
     } else {
       await response.body?.cancel();
     }
@@ -97,7 +103,7 @@ export async function collect(env, now = Date.now()) {
 
 export function view(snapshot, days, now = Date.now()) {
   const stale = !snapshot || now - Date.parse(snapshot.checkedAt) > 5 * MINUTE;
-  const groups = ['Games', 'Platform'].map(label => ({ label, services: SERVICES.filter(s => s.group === label).map(s => {
+  const groups = GROUPS.map(label => ({ label, services: SERVICES.filter(s => s.group === label).map(s => {
     const check = snapshot?.checks.find(c => c.key === s.key);
     const history = Array.from({ length: 90 }, (_, i) => {
       const date = new Date(now - (89 - i) * 86400_000).toISOString().slice(0, 10);

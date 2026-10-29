@@ -67,7 +67,7 @@ test('turn timeline renders directly after the AHD service', () => {
   const data = view({ checkedAt: new Date(now).toISOString(), checks: SERVICES.map(s => ({ key: s.key, state: 'up' })) }, [], now);
   const html = render(data);
   assert.ok(html.indexOf('A House Divided<em>') < html.indexOf('id="ahd-turns"'));
-  assert.ok(html.indexOf('id="ahd-turns"') < html.indexOf('Margin of Victory<em>'));
+  assert.ok(html.indexOf('id="ahd-turns"') < html.indexOf('Grand Century<em>'));
 });
 
 const feed = () => ({
@@ -289,4 +289,14 @@ test('a newly observed quarter-hour completion animates once, without animating 
   const next={turns:[],checkpointRuns:[{id:'markets',at:120,startedAt:120,state:'clean'},{id:'markets',at:10,startedAt:10,state:'clean'}]};
   assert.deepEqual(completedTransitions(old,next),[120]);
   assert.deepEqual(completedTransitions(next,next),[]);
+});
+
+test('sign-in and downloads require a healthy JSON body, not only a 200', async () => {
+  const signIn = SERVICES.find(s => s.key === 'accounts');
+  const downloads = SERVICES.find(s => s.key === 'downloads');
+  assert.equal((await probe(signIn, async () => Response.json({ ok: false }))).state, 'down');
+  assert.equal((await probe(signIn, async () => Response.json({ ok: true }))).state, 'up');
+  assert.equal((await probe(downloads, async () => Response.json({}))).state, 'down');
+  assert.equal((await probe(downloads, async () => Response.json({ products: { ahdclient: {} } }))).state, 'up');
+  assert.equal((await probe(downloads, async () => new Response('<html>'))).state, 'down');
 });
