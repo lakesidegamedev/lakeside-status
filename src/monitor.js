@@ -5,6 +5,7 @@ export const SERVICES = [
   { key: 'grand-century', name: 'Grand Century', note: 'Browser game', accent: '#7d9ad8', group: 'Games', url: 'https://lakesidegames.net/games/grand-century/' },
   { key: 'accounts', name: 'Sign-in', note: 'Lakeside and Discord sign-in', accent: '#7f96c8', group: 'Accounts and downloads', url: 'https://auth.ahousedividedgame.com/healthz', healthy: (h) => h.ok === true },
   { key: 'downloads', name: 'Downloads', note: 'Desktop and mobile apps', accent: '#45c4a4', group: 'Accounts and downloads', url: 'https://lakesidegames.net/download/releases.json', healthy: (h) => Boolean(h.products) },
+  { key: 'mail', name: 'Account email', note: 'Password reset and confirmation emails', accent: '#c9a45b', group: 'Accounts and downloads', url: 'https://mail.lakesidegames.net/healthz', healthy: (h) => h.ok === true },
   { key: 'cdn', name: 'Game media', note: 'Maps, images and portraits', accent: '#5bb9c9', group: 'Accounts and downloads', url: 'https://cdn.ahousedividedgame.com/static/maps/uk-nuts1.json' },
   { key: 'site', name: 'Lakeside Games website', note: 'Studio website and news', accent: '#f2842f', group: 'Accounts and downloads', url: 'https://lakesidegames.net/' },
   { key: 'ask', name: 'Ask Lakeside', note: 'Answers about the games', accent: '#a9badf', group: 'Help', url: 'https://ask.lakesidegames.net/healthz' },
