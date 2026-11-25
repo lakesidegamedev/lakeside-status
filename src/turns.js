@@ -202,7 +202,7 @@ function renderSummaryLine(data, now, delayed) {
     const took = duration(last.seconds);
     parts.push(`<span>Last turn <b>T${esc(last.turn)}</b>${last.outcome ? ` <em class="text-${last.outcome}">${LABELS[last.outcome].toLowerCase()}</em>` : ''}${took ? `, ${esc(took)}` : ''}</span>`);
   }
-  const schedule = data.schedule;
+  const schedule = delayed ? null : data.schedule;
   if (schedule?.paused) {
     parts.push('<span>No turns scheduled while the world is paused</span>');
   } else if (schedule) {
@@ -283,7 +283,7 @@ function renderTurnStatus(snapshot = {}, now = Date.now()) {
   const delayed = !data || failed || now - Date.parse(data.generatedAt) > FRESH_MS || Date.parse(data.generatedAt) > now + 60_000;
   let content = '<p class="turn-desc">Turn history is temporarily unavailable.</p>';
   if (data) {
-    const model = timelineModel(data, now);
+    const model = timelineModel(delayed ? { ...data, schedule: null, periodic: [] } : data, now);
     content = `${renderSummaryLine(data, now, delayed)}
       <div class="tl-wrap">
         <div class="checkpoint-explorer" data-turn-timeline="${esc(JSON.stringify(model))}">
@@ -294,8 +294,8 @@ function renderTurnStatus(snapshot = {}, now = Date.now()) {
         ${renderFallback(model, now)}
       </div>
 
-      ${renderDetails(data, now)}
-      <p class="turn-stamp">${delayed ? 'Tracker delayed. Showing the last recorded snapshot. ' : ''}Updated ${stamp(data.generatedAt)}. <span data-tz-note>Times in UTC.</span></p>`;
+      ${renderDetails(delayed ? { ...data, schedule: null, periodic: [] } : data, now)}
+      <p class="turn-stamp">${delayed ? 'The current schedule is unavailable. Showing the last recorded snapshot. ' : ''}Updated ${stamp(data.generatedAt)}. <span data-tz-note>Times in UTC.</span></p>`;
   }
   return `<li class="turn-system" id="ahd-turns" aria-labelledby="turn-heading"><div class="turn-heading"><div><span class="turn-eyebrow">A House Divided / Turn system</span><h3 id="turn-heading">Turn health</h3></div>${data ? '' : '<span class="turn-badge ts-delayed">Unavailable</span>'}</div>${content}</li>`;
 }

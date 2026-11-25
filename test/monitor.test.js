@@ -189,7 +189,7 @@ test('a paused world and a running turn are described without projected times', 
   assert.match(pausedHtml, /tl-badge text-missed">Paused/);
   const model = timelineModel(paused, Date.parse('2026-10-08T13:52:00Z'));
   assert.ok(model.paused && model.turns.every((t) => t.state !== 'upcoming'));
-  const running = { ...base, schedule: { paused: false, runningTurn: 45, nextTurn: 46, nextAt: '2026-10-08T15:00:00Z' } };
+  const running = { ...base, generatedAt: '2026-10-08T14:01:00Z', schedule: { paused: false, runningTurn: 45, nextTurn: 46, nextAt: '2026-10-08T15:00:00Z' } };
   const now = Date.parse('2026-10-08T14:02:00Z');
   assert.match(renderTurnStatus({ data: running }, now), /<b>T45<\/b> running now\. Next turn <b>T46<\/b>/);
   assert.deepEqual(timelineModel(running, now).turns.slice(1, 3).map((t) => [t.turn, t.state]), [[45, 'running'], [46, 'upcoming']]);
@@ -299,4 +299,11 @@ test('sign-in and downloads require a healthy JSON body, not only a 200', async 
   assert.equal((await probe(downloads, async () => Response.json({}))).state, 'down');
   assert.equal((await probe(downloads, async () => Response.json({ products: { ahdclient: {} } }))).state, 'up');
   assert.equal((await probe(downloads, async () => new Response('<html>'))).state, 'down');
+});
+
+test('a delayed feed shows recorded turns without an old countdown', () => {
+  const html = renderTurnStatus({ data: feed(), failed: true }, Date.parse('2026-10-08T13:52:00Z'));
+  assert.match(html, /The current schedule is unavailable/);
+  assert.match(html, /Last turn <b>T44<\/b>/);
+  assert.doesNotMatch(html, /Next turn <b>|data-countdown|Coming up:/);
 });
