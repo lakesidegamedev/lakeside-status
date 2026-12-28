@@ -2,6 +2,7 @@ import { validate, publicExtras } from './turns.js';
 
 export const SERVICES = [
   { key: 'ahd', name: 'A House Divided', note: 'Game application', accent: '#e8b04a', group: 'Games', url: 'https://www.ahousedividedgame.com/api/health', jsonHealth: true },
+  { key: 'awd', name: 'A World Divided', note: 'World game server', accent: '#66cc33', group: 'Games', url: 'https://world.ahousedividedgame.com/api/health', jsonHealth: true },
   { key: 'grand-century', name: 'Grand Century', note: 'Browser game', accent: '#7d9ad8', group: 'Games', url: 'https://lakesidegames.net/games/grand-century/' },
   { key: 'accounts', name: 'Sign-in', note: 'Lakeside and Discord sign-in', accent: '#7f96c8', group: 'Accounts and downloads', url: 'https://auth.ahousedividedgame.com/healthz', healthy: (h) => h.ok === true },
   { key: 'downloads', name: 'Downloads', note: 'Desktop and mobile apps', accent: '#45c4a4', group: 'Accounts and downloads', url: 'https://lakesidegames.net/download/releases.json', healthy: (h) => Boolean(h.products) },

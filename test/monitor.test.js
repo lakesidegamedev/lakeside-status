@@ -8,7 +8,7 @@ import worker from '../src/worker.js';
 
 test('retry recovers a transient failure without recording downtime', async () => {
   let calls = 0;
-  const result = await probe(SERVICES[1], async (_url, options) => {
+  const result = await probe(SERVICES[2], async (_url, options) => {
     assert.equal(options.redirect, 'follow');
     if (++calls === 1) throw new Error('Network');
     return new Response('ok');
@@ -29,7 +29,7 @@ test('AHD requires successful application health rather than a successful HTML p
   assert.equal(result.state, 'down');
 });
 test('an unresponsive request times out, retries, and confirms the result', async () => {
-  const result = await probe(SERVICES[1], async (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted')))), 5);
+  const result = await probe(SERVICES[2], async (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted')))), 5);
   assert.equal(result.state, 'down');
   assert.deepEqual(result.attempts.map(a => a.reason), ['Timeout', 'Timeout']);
 });
@@ -291,6 +291,13 @@ test('a newly observed quarter-hour completion animates once, without animating 
   assert.deepEqual(completedTransitions(next,next),[]);
 });
 
+test('A World Divided requires successful application health rather than a successful HTML page', async () => {
+  const awd = SERVICES.find((s) => s.key === 'awd');
+  assert.ok(awd);
+  assert.equal(awd.url, 'https://world.ahousedividedgame.com/api/health');
+  assert.equal((await probe(awd, async () => Response.json({ status: 'degraded', checks: { app: 'failed' } }))).state, 'down');
+  assert.equal((await probe(awd, async () => Response.json({ status: 'ok', checks: { app: 'ok' } }))).state, 'up');
+});
 test('sign-in and downloads require a healthy JSON body, not only a 200', async () => {
   const signIn = SERVICES.find(s => s.key === 'accounts');
   const downloads = SERVICES.find(s => s.key === 'downloads');
