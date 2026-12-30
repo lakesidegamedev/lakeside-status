@@ -1,4 +1,7 @@
-# Lakeside status
+# Lakeside Status
+
+The public status page for Lakeside Games. It checks our games and services from outside our own
+servers, so it keeps working when they do not.
 
 Independent public status at https://status.lakesidegames.net/. Cloudflare Workers serves the page and runs ten external checks every minute. D1 retains detailed observations, daily uptime totals, and the latest successful turn snapshot. No page request or scheduled check requires the Accounts application to render the status page.
 
@@ -18,3 +21,7 @@ For rollback, use `wrangler rollback` to the prior Worker version. D1 migrations
 
 
 The dashboard exporter runs the publisher from `scripts/publish-turn-status.py` in the lakeside-accounts repository after writing a fresh report. Keep the deployed publisher in a stable path outside archived worktrees.
+
+## License
+
+Source available, all rights reserved. See [LICENSE.md](LICENSE.md).
